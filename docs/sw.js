@@ -1,6 +1,6 @@
 /* Bow & Arrow offline app. Run python refresh-version.py before publishing edits. */
 "use strict";
-const BUILD = "66ad64ead32c79e2";
+const BUILD = "1989aec260a1295b";
 const BASE = new URL("./", self.registration.scope);
 const PREFIX = "bow-and-arrow:" + BASE.href + ":";
 const CACHE = PREFIX + BUILD;

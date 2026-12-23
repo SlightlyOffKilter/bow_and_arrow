@@ -234,6 +234,7 @@
   const $ = id => document.getElementById(id);
   const touchMode=Boolean(window.matchMedia?.("(any-pointer: coarse)").matches||globalThis.navigator?.maxTouchPoints>0);
   document.documentElement?.classList.toggle("touch-mode",touchMode);
+  const SPRITE_SCALE=touchMode?1.30:1;
   const touchFire=$("touchFire");
   const ui = {
     overlay:$("overlay"), eyebrow:$("dialogEyebrow"), title:$("dialogTitle"), text:$("dialogText"),
@@ -678,7 +679,7 @@
   const BALLISTIC_GRAVITY=480,MIN_SPEED=180,MAX_SPEED=2900,STRAIGHT_SPEED=1300,WIND_ACCEL=240,CROSSWIND_ACCEL=180;
   const groundY=918;
   const bow={x:112,y:704,invulnerable:0};
-  const bowMinY=48,bowMaxY=groundY-12;
+  const bowMinY=touchMode?57:48,bowMaxY=groundY-12;
   const rand=(a,b)=>a+Math.random()*(b-a);
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -722,6 +723,7 @@
       if(!type)throw new Error("Unknown entity type: "+kind);
       const entity={kind,x,y,baseX:x,baseY:y,phase:this.items.length*1.7,age:0,
         team:"target",required:true,damage:0,dead:false,...type,...options};
+      entity.r*=SPRITE_SCALE;
       this.items.push(entity);updateHud();return entity;
     }
     remaining(){return this.items.filter(e=>e.required&&!e.dead).length;}
@@ -752,7 +754,12 @@
       }
       if(!e.pierce)projectile.dead=true;
     }
-    draw(){for(const e of this.items)if(!e.dead)e.render?.(e);}
+    draw(){for(const e of this.items)if(!e.dead){
+      // Geometry-dependent obstacles stay at their exact world coordinates.
+      if(["mirror","gate","rotor"].includes(e.kind)){e.render?.(e);continue;}
+      drawConnections(e);
+      drawScaledSprite(e.x,e.y,()=>e.render?.(e),e.kind==="colossus"?160:e.kind==="herald"?96:64);
+    }}
   }
   class ProjectileSystem {
     constructor(){this.items=[];}
@@ -760,6 +767,7 @@
     spawn(options){
       const projectile={kind:"arrow",team:"player",x:0,y:0,vx:0,vy:0,rot:0,
         gravity:0,windFactor:1,damage:1,r:5,tip:21,dead:false,enchanted:false,bounces:0,hitEntities:new Set(),...options};
+      projectile.r*=SPRITE_SCALE;projectile.tip*=SPRITE_SCALE;
       if(projectile.team==="hostile"){projectile.vx*=HOSTILE_SPEED_SCALE;projectile.vy*=HOSTILE_SPEED_SCALE;}
       projectile.rot=Math.atan2(projectile.vy,projectile.vx);
       this.items.push(projectile);return projectile;
@@ -823,7 +831,7 @@
       if(p.x>W+39||groundTime!==Infinity||p.y<0||p.x<-39)p.dead=true;
       return 0;
     }
-    draw(){for(const p of this.items)if(!p.dead)(p.kind==="arrow"||p.kind==="rival-arrow"?drawArrow:drawHostileShot)(p);}
+    draw(){for(const p of this.items)if(!p.dead)drawScaledSprite(p.x,p.y,()=>(p.kind==="arrow"||p.kind==="rival-arrow"?drawArrow:drawHostileShot)(p),48);}
   }
   const entities=new EntitySystem(),projectiles=new ProjectileSystem();
 
@@ -908,8 +916,11 @@
     p.dead=true;burst(p.impactX??e.x,p.impactY??e.y,"#b5c5ce",7);beep(170,.08,"square",.025);
     return false;
   }
+  function scaleCircleZones(e,shapes){
+    return shapes.map(z=>({...z,x:e.x+(z.x-e.x)*SPRITE_SCALE,y:e.y+(z.y-e.y)*SPRITE_SCALE,r:z.r*SPRITE_SCALE}));
+  }
   function armorZones(e){
-    return [{x:e.x,y:e.y+e.coreOffset,r:16,zone:"core"},{x:e.x,y:e.y,r:34,zone:"shell"}];
+    return scaleCircleZones(e,[{x:e.x,y:e.y+e.coreOffset,r:16,zone:"core"},{x:e.x,y:e.y,r:34,zone:"shell"}]);
   }
   class ArmorLevel extends RangeLevel {
     onArrowHit(p,e,zone){return zone==="core"||blockArrow(p,e);}
@@ -930,8 +941,8 @@
         if(e.dead||e.nextFire===undefined||this.time<e.nextFire)continue;
         if(e.kind==="sentinel"&&!sentinelOpen(e))continue;
         e.nextFire=this.time+(e.kind==="sentinel"?6.2:e.kind==="watchtower"?5.8:5.6);
-        if(e.kind==="watchtower"){e.volley=(e.volley||0)+1;fireBolt(e.x-45,e.y,590,e.volley%2===0?bow.y:null);}
-        else fireBolt(e.x-40,e.y,590);
+        if(e.kind==="watchtower"){e.volley=(e.volley||0)+1;fireBolt(e.x-45*SPRITE_SCALE,e.y,590,e.volley%2===0?bow.y:null);}
+        else fireBolt(e.x-40*SPRITE_SCALE,e.y,590);
         beep(250,.06,"triangle",.022);
       }
     }
@@ -998,11 +1009,11 @@
     isComplete(){return this.remaining()===0&&this.saved>=this.requiredSaved;}
   }
   function shieldZones(e){
-    return [
+    return scaleCircleZones(e,[
       {x:e.x-39,y:e.y+e.shieldOffset-17,r:22,zone:"shield"},
       {x:e.x-39,y:e.y+e.shieldOffset+17,r:22,zone:"shield"},
       {x:e.x,y:e.y,r:39,zone:"body"}
-    ];
+    ]);
   }
   class ShieldLevel extends RangedLevel {
     onArrowHit(p,e,zone){return zone!=="shield"||blockArrow(p,e);}
@@ -1024,7 +1035,7 @@
     if(e.lower>0)shapes.push({x:e.x-74,y:e.y+104,r:40,zone:"lower"});
     if(e.upper===0&&e.lower===0)shapes.push({x:e.x-91,y:e.y,r:34,zone:"core"});
     shapes.push({x:e.x,y:e.y-95,r:66,zone:"shell"},{x:e.x,y:e.y,r:79,zone:"shell"},{x:e.x,y:e.y+95,r:66,zone:"shell"});
-    return shapes;
+    return scaleCircleZones(e,shapes);
   }
   class ColossusLevel extends Level {
     initialize(){
@@ -1036,7 +1047,7 @@
       if(e.dead||this.time<e.nextFire)return;
       const exposed=e.upper===0&&e.lower===0;
       e.nextFire=this.time+(exposed?2.7:4);
-      const x=e.x-125,y=e.y,flight=(x-bow.x)/570,vy=clamp((bow.y-y)/flight,-220,220);
+      const x=e.x-125*SPRITE_SCALE,y=e.y,flight=(x-bow.x)/570,vy=clamp((bow.y-y)/flight,-220,220);
       for(const offset of exposed?[-80,80]:[0]){
         projectiles.spawn({kind:"hostile-shot",team:"hostile",x,y:y+offset,vx:-570,vy,tip:0,r:13,windFactor:0});
       }
@@ -1045,8 +1056,8 @@
     onArrowHit(p,e,zone){
       if(zone==="shell"||!["upper","lower","core"].includes(zone)||e[zone]<=0)return blockArrow(p,e);
       e[zone]--;e.hp=this.remaining();p.dead=true;
-      const y=e.y+(zone==="upper"?-104:zone==="lower"?104:0);
-      burst(e.x-74,y,zone==="core"?"#f2ad65":"#e7c37a",18);
+      const y=e.y+(zone==="upper"?-104:zone==="lower"?104:0)*SPRITE_SCALE;
+      burst(e.x-74*SPRITE_SCALE,y,zone==="core"?"#f2ad65":"#e7c37a",18);
       beep(zone==="core"?220:390,.12,"square",.025);
       if(e.hp===0){e.dead=true;awardPoints(e.points);burst(e.x,e.y,"#e7c37a",65);}
       updateHud();return false;
@@ -1079,7 +1090,7 @@
       const e=this.boss;if(e.dead||heraldRecovering(e)||this.time<e.nextFire)return;
       e.nextFire=this.time+.95;
       const speed=e.hp<=5?690:610;
-      for(const dy of(e.hp<=5?[-100,0,100]:[-65,65]))fireBolt(e.x-72,e.y,speed,bow.y,dy,13);
+      for(const dy of(e.hp<=5?[-100,0,100]:[-65,65]))fireBolt(e.x-72*SPRITE_SCALE,e.y,speed,bow.y,dy,13);
       beep(145,.12,"triangle",.04);
     }
     onArrowHit(p,e){return heraldRecovering(e)||blockArrow(p,e);}
@@ -1125,7 +1136,7 @@
       if(wait>0)return;
       const fast=e.hp<=6;
       for(const dy of(fast?[-65,65]:[0])){
-        const p=fireBolt(e.x-50,e.y,fast?760:680,e.aimY,dy,7);p.kind="rival-arrow";p.tip=21;
+        const p=fireBolt(e.x-50*SPRITE_SCALE,e.y,fast?760:680,e.aimY,dy,7);p.kind="rival-arrow";p.tip=21*SPRITE_SCALE;
       }
       e.nextFire=this.time+(fast?2.45:3.25);beep(190,.10,"sawtooth",.035);
     }
@@ -1437,7 +1448,7 @@
     heldPointer=e.pointerId;heldSurface=surface;heldTime=0;heldStarted=performance.now();
     surface.setPointerCapture?.(e.pointerId);updateDrawUI();return true;
   }
-  function playerCollider(){return {x:bow.x-25,y:bow.y+12,r:28};}
+  function playerCollider(){return {x:bow.x-25*SPRITE_SCALE,y:bow.y+12*SPRITE_SCALE,r:28*SPRITE_SCALE};}
   function awardPoints(points){
     campaign.score=Math.max(0,campaign.score+points);
     const milestone=Math.floor(campaign.score/HEALTH_REWARD_POINTS);
@@ -1512,8 +1523,8 @@
     const strength=ballistic?drawStrength():1;
     const power=ballistic?MIN_SPEED+(MAX_SPEED-MIN_SPEED)*strength:STRAIGHT_SPEED;
     const pose=drawPose();
-    const x=ballistic?bow.x+pose.tip*3-21:bow.x+35;
-    projectiles.spawn({x,y:bow.y+pose.shake*3,vx:power,gravity:ballistic?BALLISTIC_GRAVITY:0});
+    const x=ballistic?bow.x+(pose.tip*3-21)*SPRITE_SCALE:bow.x+35*SPRITE_SCALE;
+    projectiles.spawn({x,y:bow.y+pose.shake*3*SPRITE_SCALE,vx:power,gravity:ballistic?BALLISTIC_GRAVITY:0});
     nocked=false;shotsLeft--;firedThisLevel=true;updateEasyModeUI();beep(210,.08,"sawtooth",.018);updateHud();
   }
   function releaseShot(){
@@ -1750,7 +1761,22 @@
   const S=3, PW=W/S, PH=H/S;
   const pixelCanvas=document.createElement("canvas");
   pixelCanvas.width=PW;pixelCanvas.height=PH;
-  const px=pixelCanvas.getContext("2d",{alpha:false});
+  let px=pixelCanvas.getContext("2d",{alpha:false});
+  // Render each sprite at native pixel resolution, then upscale using nearest-neighbour
+  // sampling. This retains crisp pixel art without scaling scenery or travel paths.
+  const spriteBuffer=document.createElement("canvas");
+  spriteBuffer.width=160;spriteBuffer.height=160;
+  const spriteContext=spriteBuffer.getContext("2d");
+  function drawScaledSprite(worldX,worldY,render,size=64){
+    if(SPRITE_SCALE===1){render();return;}
+    const main=px,cx=Math.round(worldX/S),cy=Math.round(worldY/S),half=size/2;
+    spriteContext.clearRect(0,0,size,size);
+    spriteContext.save();spriteContext.translate(half-cx,half-cy);px=spriteContext;
+    try{render();}finally{px=main;spriteContext.restore();}
+    const extent=Math.round(size*SPRITE_SCALE);
+    main.imageSmoothingEnabled=false;
+    main.drawImage(spriteBuffer,0,0,size,size,cx-Math.floor(extent/2),cy-Math.floor(extent/2),extent,extent);
+  }
   const landscape=document.createElement("canvas");
   landscape.width=PW;landscape.height=PH;
   const land=landscape.getContext("2d",{alpha:false});
@@ -1917,10 +1943,10 @@
     ".oooooo.oooooo......"
   ];
   const archerColors={o:"#252b36",g:"#557b46",l:"#91aa55",s:"#f0bc86",k:"#252b36",d:"#c17655",r:"#86513e",b:"#384d50",f:"#f2c65a"};
-  function drawArcher(){
-    const x=Math.round(bow.x/S),y=Math.round(bow.y/S),a=0,pose=drawPose();
+  function drawArcherPlatform(){
+    const y=Math.round(bow.y/S);
     // Sliding wooden podium: boots rest on the platform at every height.
-    const deck=y+22;
+    const deck=Math.round(y+22*SPRITE_SCALE);
     rect(px,6,deck-3,10,9,"#493b39");
     rect(px,7,deck-2,7,7,"#87513e");
     rect(px,9,deck,2,2,"#f2c65a");
@@ -1929,6 +1955,9 @@
     line(px,14,deck+4,18,deck+7,"#694a3d",2);
     line(px,18,deck+7,34,deck+4,"#694a3d",2);
     rect(px,14,deck,24,1,"#e0ad71");
+  }
+  function drawArcher(){
+    const x=Math.round(bow.x/S),y=Math.round(bow.y/S),a=0,pose=drawPose();
     // Quiver, cloak and side-profile hood.
     line(px,x-17,y+14,x-20,y-5,color.ink,5);
     line(px,x-17,y+14,x-20,y-5,"#87513e",3);
@@ -2022,10 +2051,31 @@
     disk(px,x-7,y,5,"#293e38",5);rect(px,x-10,y-2,2,2,"#f2c65a");
     line(px,x-9,y-3,x-14,y-7,"#293e38");line(px,x-9,y+3,x-14,y+7,"#293e38");
   }
+  function drawConnections(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    if(t.kind==="pendulum"||t.kind==="cog"){
+      const a=t.pivotX/S,b=t.pivotY/S;
+      if(t.kind==="pendulum"){
+        line(px,a,b,x,y,"#493b39",2);line(px,a,b,x,y,"#e0ad71");
+        disk(px,a,b,4,"#252b36");disk(px,a,b,2,"#f2c65a");
+      }else{
+        line(px,a,b,x,y,"#6e5947",3);line(px,a,b,x,y,"#c49b65");
+        disk(px,a,b,6,"#252b36");disk(px,a,b,4,"#b68d5e");
+      }
+    }else if(t.kind==="linkGuard"&&t.role===0){
+      const partner=entities.items.find(e=>e!==t&&!e.dead&&e.kind==="linkGuard"&&e.pair===t.pair);
+      if(partner){
+        const a=partner.x/S,b=partner.y/S;
+        for(let j=1;j<12;j++)rect(px,x+(a-x)*j/12,y+(b-y)*j/12,2,2,"#859cbe");
+      }
+    }else if(t.kind==="marksman"&&t.nextFire-activeLevel.time<.48&&state==="playing"){
+      const distance=t.x-50*SPRITE_SCALE-bow.x;
+      const end=clamp(t.y+clamp((t.aimY-t.y)*680/Math.max(100,distance),-280,280)*distance/680,0,groundY)/S;
+      for(let j=1;j<30;j++)rect(px,x+(bow.x/S-x)*j/30,y+(end-y)*j/30,2,2,"#df7773");
+    }
+  }
   function drawPendulum(t){
-    const x=Math.round(t.x/S),y=Math.round(t.y/S),a=t.pivotX/S,b=t.pivotY/S;
-    line(px,a,b,x,y,"#493b39",2);line(px,a,b,x,y,"#e0ad71");
-    disk(px,a,b,4,"#252b36");disk(px,a,b,2,"#f2c65a");
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
     disk(px,x,y,12,"#252b36");disk(px,x,y,10,"#a76e36");
     disk(px,x,y,8,"#e7b958");disk(px,x,y,5,"#87513e");disk(px,x,y,3,"#fff0be");
     rect(px,x-5,y-8,4,1,"#fff0be");
@@ -2062,7 +2112,7 @@
     disk(px,x,cy,6,"#252b36");disk(px,x,cy,5,"#e6ad4d");disk(px,x,cy,2,"#fff0be");
   }
   function drawRune(t){
-    const x=Math.round(t.x/S),y=Math.round(t.y/S),r=Math.round(t.r/S);
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),r=Math.round(t.r/(S*SPRITE_SCALE));
     px.save();px.globalAlpha=.22;disk(px,x,y,r,"#57e6bf");px.restore();
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6+t.age*.7;
@@ -2079,9 +2129,7 @@
     line(px,x,y-4,x,y+4,"#e3ceff");
   }
   function drawCog(t){
-    const x=Math.round(t.x/S),y=Math.round(t.y/S),a=t.pivotX/S,b=t.pivotY/S;
-    line(px,a,b,x,y,"#6e5947",3);line(px,a,b,x,y,"#c49b65");
-    disk(px,a,b,6,"#252b36");disk(px,a,b,4,"#b68d5e");
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
     for(let j=0;j<8;j++){
       const th=j*Math.PI/4+t.angle;rect(px,x+Math.cos(th)*10-2,y+Math.sin(th)*10-2,4,4,"#493b39");
     }
@@ -2233,11 +2281,6 @@
   }
   function drawLinkGuard(t){
     const x=Math.round(t.x/S),y=Math.round(t.y/S),shield=linkedProtected(t);
-    const partner=entities.items.find(e=>e!==t&&!e.dead&&e.kind==="linkGuard"&&e.pair===t.pair);
-    if(partner&&t.role===0){
-      const a=partner.x/S,b=partner.y/S;
-      for(let j=1;j<12;j++)rect(px,x+(a-x)*j/12,y+(b-y)*j/12,2,2,"#859cbe");
-    }
     disk(px,x,y,14,"#2b2c3b");disk(px,x,y,12,shield?"#4a7ca2":"#ab794f");
     polygon(px,[[x,y-10],[x+8,y-2],[x+5,y+9],[x-5,y+9],[x-8,y-2]],shield?"#8bcee1":"#e6b76f");
     if(shield){line(px,x-7,y-5,x+7,y+5,"#d5f1ee",2);line(px,x+7,y-5,x-7,y+5,"#d5f1ee",2);}
@@ -2258,10 +2301,6 @@
   }
   function drawMarksman(t){
     const x=Math.round(t.x/S),y=Math.round(t.y/S),wait=t.nextFire-activeLevel.time;
-    if(wait<.48&&state==="playing"){
-      const end=clamp(t.y+clamp((t.aimY-t.y)*680/Math.max(100,t.x-50-bow.x),-280,280)*(t.x-50-bow.x)/680,0,groundY)/S;
-      for(let j=1;j<30;j++)rect(px,x+(bow.x/S-x)*j/30,y+(end-y)*j/30,2,2,"#df7773");
-    }
     // A masked rival in a burgundy cloak with a recurved bow facing left.
     polygon(px,[[x+3,y-15],[x+13,y-7],[x+19,y+17],[x-6,y+14],[x-8,y-4]],"#332c42");
     polygon(px,[[x+4,y-12],[x+11,y-6],[x+15,y+14],[x-4,y+12],[x-5,y-3]],"#8c5067");
@@ -2406,7 +2445,7 @@
         const size=p.life>.3?2:1;rect(px,p.x/S,p.y/S,size,size,p.life>.25?p.color:"#fff0be");
       }
     }
-    if(bow.invulnerable===0||Math.floor(bow.invulnerable*12)%2===0||state!=="playing")drawArcher();
+    if(bow.invulnerable===0||Math.floor(bow.invulnerable*12)%2===0||state!=="playing"){drawArcherPlatform();drawScaledSprite(bow.x,bow.y,drawArcher,80);}
     if(state==="playing"&&!devOpen&&pointer.inside){
       const x=Math.round(pointer.x/S),y=Math.round(bow.y/S);
       for(const [dx,dy] of [[-5,0],[3,0],[0,-5],[0,3]])rect(px,x+dx,y+dy,dx?3:1,dy?3:1,"#252b36");
