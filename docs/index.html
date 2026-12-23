@@ -1,0 +1,2505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bow &amp; Arrow</title>
+<meta name="theme-color" content="#191f29">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<style>
+  :root { color-scheme:dark; --ink:#fff0be; --muted:#b1bf9f; --gold:#f2c65a; --panel:#252b36; --sidebar:218px; --gap:18px; --pad:16px; }
+  * { box-sizing:border-box }
+  html,body { margin:0; min-height:100%; background:#191f29; color:var(--ink); font-family:ui-monospace,Consolas,"Liberation Mono",monospace; }
+  body { min-height:100dvh; display:grid; place-items:center; padding:var(--pad); }
+  /* The range consumes the available width OR height, whichever is smaller.
+     Sidebar and overlaid stats no longer add vertical space outside the range. */
+  .shell { display:grid; grid-template-columns:minmax(0,1fr) var(--sidebar); align-items:start; gap:var(--gap); width:min(100%,calc((100dvh - 40px) * 16 / 9 + 8px + var(--sidebar) + var(--gap))); }
+  .sidebar { display:flex; flex-direction:column; gap:18px; min-width:0; }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .mark { width:42px;height:42px;flex-shrink:0;display:grid;place-items:center;background:var(--gold);color:#182a2b;box-shadow:4px 4px #87513e; }
+  #languageBtn { flex-shrink:0;padding:5px 7px;font-size:12px;min-width:34px;text-align:center; }
+  .brand h1 { flex:1;min-width:0;font-size:17px;line-height:1.15; }
+  h1 { margin:0; font-size:22px; letter-spacing:.02em; }
+  .top-actions { display:grid; gap:8px; }
+  button { border:2px solid #608747;background:#283c3b;color:var(--ink);padding:10px 12px;border-radius:0;font:600 13px ui-monospace,Consolas,monospace;cursor:pointer;transition:background .15s,border-color .15s; }
+  .top-actions button { min-height:40px;text-align:left; }
+  button:not(:disabled):hover { background:#415f45;border-color:#a6b957; }
+  button:focus-visible { outline:2px solid var(--gold);outline-offset:3px; }
+  button[aria-pressed="true"] { border-color:var(--gold);color:var(--gold); }
+  button:disabled { opacity:.58;cursor:not-allowed; }
+  button.primary { background:#f0b95c;color:#182a2b;border-color:#f0b95c; }
+  button.primary:hover { background:#ffcf78; }
+  .stage { position:relative;min-width:0;overflow:hidden;border:4px solid #87513e;background:#252b36;box-shadow:0 0 0 2px #121923,6px 6px #10151d;container-type:inline-size; }
+  canvas { display:block;width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;cursor:none;touch-action:none; }
+  .hud { position:absolute;bottom:8px;left:8%;max-width:calc(92% - 8px);pointer-events:none;z-index:1; }
+  .stats { display:grid;grid-template-columns:minmax(0,auto) repeat(4,auto);align-items:end;gap:18px;padding:8px 12px;background:#252b36e8;border:1px solid #87513e;box-shadow:2px 2px #191f2977; }
+  .stat { display:flex;flex-direction:column;gap:3px;min-width:0; }
+  .stat small { color:#b5c5b7;text-transform:uppercase;letter-spacing:.1em;font-size:10px;font-weight:700; }
+  .stat strong { font-size:16px;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap; }
+  .stat:first-child strong { white-space:normal; }
+  #healthStat { color:#f2c65a; }
+  #healthStat.critical { color:#f69b83; }
+  #profilePanel { text-align:left;margin:0 0 14px; }
+  #profilePanel label { display:block;margin:8px 0 5px;color:#c0cfca;font-size:12px; }
+  #profileSelect,#profileName { width:100%;padding:8px;background:#283c3b;color:var(--ink);border:1px solid #608747;font:inherit; }
+  #profileDetails { margin:10px 0 4px;padding:8px 10px;background:#1c2630;white-space:pre-line;font-size:12px;line-height:1.55;color:#f2c65a;overflow-wrap:anywhere; }
+  #profileStatus { font-size:12px;color:#f2c65a;line-height:1.4;margin:8px 0 0;overflow-wrap:anywhere; }
+  #profileTools { margin-top:10px; }
+  #profileTools button { font-size:12px;padding:7px 9px; }
+  #saveWarning { padding:8px;background:#252b36;border:1px solid #87513e;color:#f2c65a;line-height:1.4;font-size:11px; }
+  #devLevel { width:100%;margin:0 0 12px;padding:8px;background:#283c3b;color:var(--ink);border:1px solid #608747;font:inherit; }
+  #devOverlay { z-index:3; }
+  .draw-status { display:flex;flex-direction:column;gap:7px;padding:10px 12px;font-size:12px;color:#f2c65a;background:#252b36;border:1px solid #87513e; }
+  .draw-track { width:100%;height:8px;background:#405b60;border:1px solid #718d8d; }
+  .draw-fill { display:block;width:0;height:100%;background:#f2c65a; }
+  .draw-status.fatigue { color:#f69b83; }
+  .draw-status.fatigue .draw-fill { background:#df6264; }
+  .overlay { position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:#1b27354d;z-index:2;overflow:auto; }
+  .dialog { width:min(440px,100%);max-height:100%;overflow:auto;padding:26px;border:3px solid #f2c65a;background:#252b36;box-shadow:6px 6px #171e29;text-align:center; }
+  .dialog .eyebrow { color:#f1bd61;text-transform:uppercase;letter-spacing:.18em;font-size:10px;font-weight:800; }
+  .dialog h2 { font-size:clamp(24px,4vw,34px);margin:8px 0 10px; }
+  .dialog p { color:#c0cfca;line-height:1.55;font-size:14px;margin:0 0 18px; }
+  .dialog .row { display:flex;gap:9px;justify-content:center;flex-wrap:wrap; }
+  .hidden { display:none!important; }
+  @container(max-width:620px) {
+    .stats { gap:10px;padding:6px 8px; }
+    .stat small { font-size:9px;letter-spacing:.04em; }
+    .stat strong { font-size:12px; }
+    .hud { bottom:4px;max-width:calc(92% - 4px); }
+    .overlay { padding:8px; }
+    .dialog { padding:12px; }
+    .dialog h2 { font-size:22px;margin:5px 0; }
+    .dialog p { font-size:12px;line-height:1.35;margin-bottom:8px; }
+    .dialog button { padding:6px 10px; }
+  }
+  @container(max-width:380px) {
+    .stats { gap:7px;padding:4px 6px; }
+    .stat small { font-size:8px;letter-spacing:0; }
+    .stat strong { font-size:10px; }
+  }
+  @media(max-height:390px) and (min-width:701px) {
+    :root { --pad:10px;--gap:12px; }
+    .sidebar { gap:10px; }
+    .mark { width:34px;height:34px; }
+    h1 { font-size:20px; }
+    .top-actions { gap:5px; }
+    .top-actions button { min-height:32px;padding:6px 10px; }
+    .draw-status { padding:7px 10px;gap:6px; }
+  }
+  @media(max-width:700px) {
+    :root { --pad:10px;--gap:12px; }
+    .shell { width:min(100%,max(280px,calc((100dvh - 290px) * 16 / 9 + 8px)));grid-template-columns:minmax(0,1fr); }
+    .sidebar { gap:10px; }
+    .top-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .top-actions button { font-size:12px;min-height:36px;padding:7px 8px; }
+    h1 { font-size:20px; }
+    .brand { gap:10px; }
+    .mark { width:34px;height:34px; }
+    .draw-status { padding:8px 10px; }
+  }
+  /* Tablet layout: keep the range at its original 16:9 aspect and reserve a reachable action rail. */
+  .touch-only { display:none!important; }
+  .touch-mode .touch-only { display:flex!important; }
+  .touch-mode .touch-only.hidden { display:none!important; }
+  .touch-mode { --sidebar:clamp(112px,14vw,164px);--gap:12px;--pad:10px; }
+  .touch-mode body { padding:max(var(--pad),env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) max(var(--pad),env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left)); }
+  .touch-mode .shell { position:relative;align-items:stretch;width:min(100%,calc((100dvh - 40px) * 16 / 9 + 8px + var(--sidebar) + var(--gap)));grid-template-columns:minmax(0,1fr) var(--sidebar); }
+  .touch-mode .sidebar { position:relative;gap:12px;min-height:0;justify-content:flex-start; }
+  .touch-mode canvas { cursor:default;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none; }
+  .touch-mode .brand { gap:8px;justify-content:space-between; }
+  .touch-mode .brand h1 { display:none; }
+  .touch-mode .mark { width:32px;height:32px;box-shadow:2px 2px #87513e; }
+  .touch-mode #languageBtn { min-width:44px;min-height:44px; }
+  .touch-mode button { touch-action:manipulation;min-height:44px;white-space:normal; }
+  .touch-mode .dialog button { min-height:44px; }
+  .touch-mode .dialog { overscroll-behavior:contain; }
+  .touch-mode select,.touch-mode input { font-size:16px!important;min-height:44px; }
+  #settingsToggle { align-items:center;justify-content:center;text-align:center;width:100%; }
+  .touch-mode .top-actions { display:none; }
+  .touch-mode.settings-open .top-actions { display:grid;position:absolute;top:104px;right:0;width:min(266px,85vw);max-height:min(65dvh,520px);overflow:auto;overscroll-behavior:contain;padding:12px;gap:7px;grid-template-columns:1fr;background:#252b36;border:2px solid #f2c65a;box-shadow:5px 5px #171e29;z-index:5; }
+  .touch-mode .top-actions button { min-height:44px;text-align:left; }
+  .touch-mode .draw-status { padding:8px;gap:6px; }
+  #touchControls { flex:1;flex-direction:column;justify-content:center;gap:12px;min-height:0; }
+  #touchFire { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:100px;padding:10px 4px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border:3px solid #f0b95c;background:#f0b95c;color:#182a2b;box-shadow:3px 4px #87513e;font-size:clamp(12px,1.8vw,19px);text-align:center; }
+  #touchFire[data-action="ready"] { background:#283c3b;color:#fff0be;border-color:#a6b957; }
+  #touchFire[data-action="drawing"] { background:#ffcf78;color:#182a2b;border-color:#fff0be; }
+  #touchFire:disabled { filter:saturate(.5);opacity:.5; }
+  #touchFireGlyph { font-size:clamp(23px,3vw,34px);line-height:1;pointer-events:none; }
+  #touchFireLabel { pointer-events:none;overflow-wrap:anywhere; }
+  #touchHint { display:block;color:#b5c5b7;font-size:11px;text-align:center;line-height:1.35; }
+  .touch-mode #rotateHint { display:none!important; }
+  #touchPauseOverlay { z-index:4; }
+  #touchPauseOverlay:not(.hidden) { display:grid!important; }
+  .touch-mode.settings-open #settingsShade:not(.hidden) { display:block!important;position:absolute;inset:0;background:#191f294d;z-index:3; }
+  .touch-mode.settings-open .stage #settingsShade span { display:block;position:absolute;top:8%;left:50%;transform:translateX(-50%);padding:10px 16px;color:#fff0be;background:#252b36;border:1px solid #f2c65a; }
+  @media(orientation:portrait) {
+    .touch-mode .shell { width:100%;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px; }
+    .touch-mode .sidebar { display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:10px; }
+    .touch-mode #touchControls { min-height:74px; }
+    .touch-mode #touchFire { min-height:72px;flex-direction:row;gap:10px; }
+    .touch-mode #touchHint { display:none; }
+    .touch-mode #settingsToggle { min-width:88px; }
+    .touch-mode .draw-status { grid-column:1/-1; }
+    .touch-mode .brand { grid-column:1; }
+    .touch-mode.settings-open .top-actions { top:58px;right:0; }
+    .touch-mode #rotateHint { display:block!important;grid-column:1/-1;font-size:12px;text-align:center;color:#b5c5b7;margin:0; }
+  }
+  @media(orientation:landscape) and (max-height:450px) {
+    .touch-mode #touchFire { min-height:76px; }
+    .touch-mode #touchHint { display:none; }
+    .touch-mode .sidebar { gap:6px; }
+  }
+  #pwaPanel { margin-top:12px;padding-top:10px;border-top:1px solid #87513e; }
+  #pwaStatus { margin:0;color:#b5c5b7;font-size:12px;line-height:1.35; }
+  #pwaUpdate { margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <main class="stage">
+    <canvas id="game" width="1920" height="1080" aria-label="Bow and arrow game. Move the mouse up or down to position the archer. Right-click to nock an arrow, then left-click and release to shoot."></canvas>
+    <section id="hudSection" class="hud" aria-label="Game statistics">
+      <div class="stats">
+        <div class="stat"><small id="levelLabel">Level</small><strong id="levelStat">1 / 22 · First Flight</strong></div>
+        <div class="stat"><small id="scoreLabel">Score</small><strong id="scoreStat">00000</strong></div>
+        <div class="stat"><small id="arrowsLabel">Arrows</small><strong id="arrowsStat">9</strong></div>
+        <div class="stat"><small id="objectiveLabel">Targets</small><strong id="targetsStat">5</strong></div>
+        <div class="stat"><small id="healthLabel">Health</small><strong id="healthStat">3 / 5</strong></div>
+      </div>
+    </section>
+    <div id="overlay" class="overlay">
+      <section class="dialog">
+        <div class="eyebrow" id="dialogEyebrow">A little target practice</div>
+        <h2 id="dialogTitle">Take aim.</h2>
+        <p id="dialogText">A quiet range, a full quiver, and a sky full of balloons. Slide the archer up and down, right-click to nock, then left-click and release to shoot.</p>
+        <div id="profilePanel" class="hidden">
+          <label id="profileSelectLabel" for="profileSelect">Player profile</label>
+          <select id="profileSelect"></select>
+          <div id="profileNameRow"><label id="profileNameLabel" for="profileName">New player name</label><input id="profileName" maxlength="32" autocomplete="off" placeholder="Enter your name"></div>
+          <div id="profileDetails" class="hidden"></div>
+          <div class="row" id="profileTools"><button id="profileImport">Import JSON</button><button id="profileExport">Export JSON</button></div>
+          <input type="file" id="profileFile" accept=".json,application/json" class="hidden">
+          <div id="profileStatus" role="status"></div>
+        </div>
+        <div class="row"><button class="primary" id="dialogAction">Start game</button><button id="dialogSecondary" class="hidden">Level select</button></div>
+        <div id="pwaPanel" class="hidden"><p id="pwaStatus" role="status" aria-live="polite"></p><button id="pwaUpdate" type="button" class="hidden">Update now</button></div>
+      </section>
+    </div>
+    <div id="settingsShade" class="touch-only hidden" aria-hidden="true"><span id="settingsPausedLabel">Paused</span></div>
+    <div id="touchPauseOverlay" class="overlay touch-only hidden" role="dialog" aria-modal="true" aria-labelledby="touchPauseTitle">
+      <section class="dialog"><h2 id="touchPauseTitle">Paused</h2><p id="touchPauseText">Your level is paused. Resume when you are ready.</p><button class="primary" id="touchResume">Resume</button></section>
+    </div>
+    <div id="devOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="devTitle">
+      <section class="dialog">
+        <h2 id="devTitle">Developer tools</h2>
+        <p id="devIntro">Load any implemented round in an isolated test run. This replaces the current run.</p>
+        <select id="devLevel" aria-label="Test level"></select>
+        <p id="devBrief"></p>
+        <div class="row"><button id="devLoad" class="primary">Load test level</button><button id="devHazard">Test incoming shot</button><button id="devCampaign">New campaign</button><button id="devClose">Close</button></div>
+      </section>
+    </div>
+  </main>
+  <aside id="sidebarSection" class="sidebar" aria-label="Game controls">
+    <div class="brand"><div class="mark" aria-hidden="true"><canvas id="logo" width="14" height="14" style="width:28px;height:28px;cursor:default"></canvas></div><h1 id="brandTitle">Bow &amp; Arrow</h1><button id="languageBtn" title="Schimbă în română" aria-label="Schimbă în română">EN</button></div>
+    <button id="settingsToggle" class="touch-only" aria-expanded="false" aria-controls="settingsActions">Settings</button>
+    <div class="top-actions" id="settingsActions">
+      <button id="restartBtn" title="Restart the campaign from the beginning (or restart the developer test)">↻ Restart run</button>
+      <button id="soundBtn" title="Toggle sound">♫ Sound: On</button>
+      <button id="trajectoryBtn" aria-pressed="false" title="Toggle ballistic difficulty">Trajectory: Straight</button>
+      <button id="windBtn" aria-pressed="false" title="Toggle changing random crosswind on every level">Crosswind: Off</button>
+      <button id="easyBtn" aria-pressed="false" title="30% more arrows. May be changed before the first shot of each level.">Easy Mode: Off</button>
+      <button id="helpBtn">How to play</button>
+      <button id="touchDevBtn" class="touch-only">Developer tools</button>
+      <button id="profilesBtn" title="Return to player profiles; the current level will restart when resumed">Players / saves</button>
+    </div>
+    <div id="touchControls" class="touch-only">
+      <button id="touchFire" type="button" aria-label="Nock arrow" data-action="nock"><span id="touchFireGlyph" aria-hidden="true">➶</span><span id="touchFireLabel">Nock</span></button>
+      <span id="touchHint">Slide on the range to aim.</span>
+    </div>
+    <p id="rotateHint" class="touch-only">Rotate to landscape for more room to play.</p>
+    <div id="saveWarning" class="hidden" role="status"></div>
+    <div class="draw-status hidden" id="drawStatus"><span id="drawLabel">Draw 0%</span><div class="draw-track" role="progressbar" aria-label="Bow draw strength" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="drawTrack"><span id="drawFill" class="draw-fill"></span></div></div>
+  </aside>
+</div>
+<script>
+(() => {
+  "use strict";
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  const $ = id => document.getElementById(id);
+  const touchMode=Boolean(window.matchMedia?.("(any-pointer: coarse)").matches||globalThis.navigator?.maxTouchPoints>0);
+  document.documentElement?.classList.toggle("touch-mode",touchMode);
+  const touchFire=$("touchFire");
+  const ui = {
+    overlay:$("overlay"), eyebrow:$("dialogEyebrow"), title:$("dialogTitle"), text:$("dialogText"),
+    action:$("dialogAction"), secondary:$("dialogSecondary"), level:$("levelStat"),
+    score:$("scoreStat"), arrows:$("arrowsStat"), targets:$("targetsStat"),objectiveLabel:$("objectiveLabel"),health:$("healthStat"),
+    devOverlay:$("devOverlay"),devLevel:$("devLevel"),
+    sound:$("soundBtn"),windToggle:$("windBtn"),easyToggle:$("easyBtn"),
+    trajectory:$("trajectoryBtn"),drawStatus:$("drawStatus"),drawLabel:$("drawLabel"),drawFill:$("drawFill"),drawTrack:$("drawTrack")
+  };
+
+  // Campaign content is defined in world units. New chapters append to this list.
+  // Spawn tuples: [kind, x, y, optional entity properties].
+  const levelData = [
+    {name:"First Flight",objective:"Targets",arrows:9,
+      brief:"Pop every balloon. Move vertically, right-click to nock and left-click to release. Try piercing more than one target with one arrow.",
+      targets:[["balloon",1300,370],["balloon",1510,510],["balloon",1670,310],["balloon",1400,680],["balloon",1730,730],
+        ["balloon",1120,165],["balloon",1610,850]]},
+    {name:"The Rising Fair",objective:"Targets",arrows:11,
+      brief:"Pop the warm-coloured balloons as they rise. Leave the blue shield balloons alone: each costs 150 points.",
+      targets:[
+        ["balloon",1120,180,{rise:68,driftX:24}],["balloon",1260,555,{rise:83,driftX:32}],
+        ["balloon",1410,345,{rise:74,driftX:35}],["balloon",1530,800,{rise:93,driftX:28}],
+        ["balloon",1680,640,{rise:77,driftX:22}],["balloon",1810,260,{rise:98,driftX:30}],
+        ["balloon",1030,420,{rise:79,driftX:20}],["balloon",1590,100,{rise:89,driftX:24}],
+        ["protected",1010,680,{rise:86,driftX:12}],["protected",1360,820,{rise:73,driftX:18}],
+        ["protected",1610,120,{rise:91,driftX:14}],
+        ["protected",1780,510,{rise:76,driftX:16}]],motion:"rising"},
+    {name:"Lantern Keepers",objective:"Lanterns",arrows:11,
+      brief:"Extinguish all eight enchanted lanterns. They follow crossing, curved paths; lead your shots.",
+      targets:[
+        ["lantern",1260,290,{ampX:190,ampY:150,frequency:.76,phase:0}],
+        ["lantern",1460,290,{ampX:210,ampY:150,frequency:.76,phase:2.1}],
+        ["lantern",1620,455,{ampX:180,ampY:200,frequency:.68,phase:1.2}],
+        ["lantern",1190,610,{ampX:170,ampY:170,frequency:.87,phase:2.8}],
+        ["lantern",1450,660,{ampX:220,ampY:150,frequency:.79,phase:4.2}],
+        ["lantern",1680,650,{ampX:160,ampY:170,frequency:.71,phase:5.0}],
+        ["lantern",1530,145,{ampX:115,ampY:65,frequency:.62,phase:1.9}],
+        ["lantern",1090,805,{ampX:100,ampY:55,frequency:.66,phase:4.7}]],motion:"orbit"},
+    {name:"Swamp Crossing",objective:"Incoming",arrows:12,controller:"wave",
+      brief:"Survive four waves of marsh beetles. Shoot them for points or let them pass harmlessly; avoid contact. Keep at least one arrow if you plan to dodge.",
+      waves:[
+        [.8,170,295,0],[1.57,390,310,0],[2.34,615,300,0],[3.11,805,315,0],
+        [8.36,740,330,0],[9.13,520,345,0],[9.9,280,340,0],[10.67,105,325,0],
+        [16.06,210,355,0],[16.69,450,360,0],[17.32,690,370,0],[17.95,820,350,0],
+        [23.7,125,345,0],[24.47,570,365,0],[25.24,345,355,0],[26.01,790,370,0]],
+      hazard:"beetle"},
+    {name:"The Pendulum",objective:"Targets",arrows:9,
+      brief:"Hit all four swinging brass targets. Their ropes are harmless and arrows stop when they hit a target.",
+      targets:[
+        ["pendulum",0,0,{pivotX:1120,pivotY:100,length:390,amplitude:.66,frequency:1.12,phase:.2}],
+        ["pendulum",0,0,{pivotX:1480,pivotY:220,length:390,amplitude:.58,frequency:1.04,phase:2.4}],
+        ["pendulum",0,0,{pivotX:1740,pivotY:360,length:390,amplitude:.48,frequency:1.17,phase:4.1}],
+        ["pendulum",0,0,{pivotX:850,pivotY:120,length:190,amplitude:.60,frequency:.91,phase:2.0}]],motion:"pendulum"},
+    {name:"Stormfront",objective:"Incoming",arrows:15,controller:"wave",wind:.10,
+      brief:"Ride out a storm of spinning debris. Shoot the fragments or dodge them. Watch their diagonal paths and the windsock.",
+      hazard:"debris",
+      waves:[
+        [.8,210,425,95],[1.99,720,510,-130],[3.18,440,460,145],[4.30,850,495,-150],
+        [6.1,100,560,120],[7.22,805,475,-115],[8.34,300,530,-140],[9.46,650,565,125],
+        [11.4,650,565,125],[12.52,220,590,160],[13.64,850,495,-150],[14.76,380,530,115],
+        [16.7,440,600,-115],[17.75,125,555,155],[18.8,690,620,-165],[19.85,250,550,110],
+        [22,280,600,125],[23.05,780,635,-135],[24.1,470,610,175],[25.15,815,575,-155]]},
+    {name:"The Caravan",objective:"Travellers",arrows:26,controller:"escort",
+      brief:"Escort the five blue sky-caravans across the range. Shoot the rust-coloured raiders before they close in. At least four caravans must reach safety; each can withstand one hit. Friendly fire also damages them.",
+      convoy:[[0,240],[8.5,475],[17,720],[25.5,330],[34,610]]},
+    {name:"Ironwood Gate",objective:"Sentries",arrows:14,controller:"armor",motion:"patrol",
+      brief:"Destroy five armoured ironwood sentries. Their steel shells stop arrows; aim at the exposed golden cores above or below the armour.",
+      targets:[["armored",1190,230,{coreOffset:-48,ampX:45,ampY:45,frequency:.55}],
+        ["armored",1540,400,{coreOffset:48,ampX:60,ampY:35,frequency:.65}],
+        ["armored",1280,650,{coreOffset:48,ampX:50,ampY:50,frequency:.59}],
+        ["armored",1740,725,{coreOffset:-48,ampX:35,ampY:45,frequency:.72}],
+        ["armored",1380,125,{coreOffset:48,ampX:35,ampY:25,frequency:.60,phase:2.0}]]},
+    {name:"Alchemist's Grove",objective:"Seals",arrows:14,controller:"enchant",motion:"vertical",
+      brief:"Break five moving violet stone seals. Time each shot to pass through a moving turquoise rune first. Ordinary arrows cannot damage the seals; runes remain active.",
+      targets:[
+        ["rune",720,185,{ampY:75,frequency:.70,phase:0}],
+        ["rune",720,365,{ampY:82,frequency:.63,phase:1.55}],
+        ["rune",720,545,{ampY:78,frequency:.77,phase:3.05}],
+        ["rune",720,725,{ampY:80,frequency:.67,phase:4.7}],
+        ["rune",850,455,{ampY:70,frequency:.68,phase:2.1}],
+        ["seal",1260,205,{ampY:77,frequency:.70,phase:1.15}],
+        ["seal",1500,390,{ampY:80,frequency:.63,phase:2.7}],
+        ["seal",1670,575,{ampY:80,frequency:.77,phase:4.2}],
+        ["seal",1320,755,{ampY:77,frequency:.67,phase:5.85}],
+        ["seal",1280,480,{ampY:65,frequency:.68,phase:3.2}]]},
+    {name:"Clockwork Gallery",objective:"Targets",arrows:14,motion:"clockwork",
+      brief:"Hit the eight copper cogs mounted on two rotating machines. Their spokes and hubs are harmless.",
+      targets:[
+        ["cog",0,0,{pivotX:1120,pivotY:320,length:155,frequency:.84,phase:0}],
+        ["cog",0,0,{pivotX:1120,pivotY:320,length:155,frequency:.84,phase:1.571}],
+        ["cog",0,0,{pivotX:1120,pivotY:320,length:155,frequency:.84,phase:3.142}],
+        ["cog",0,0,{pivotX:1120,pivotY:320,length:155,frequency:.84,phase:4.712}],
+        ["cog",0,0,{pivotX:1630,pivotY:610,length:175,frequency:-.73,phase:.4}],
+        ["cog",0,0,{pivotX:1630,pivotY:610,length:175,frequency:-.73,phase:1.971}],
+        ["cog",0,0,{pivotX:1630,pivotY:610,length:175,frequency:-.73,phase:3.542}],
+        ["cog",0,0,{pivotX:1630,pivotY:610,length:175,frequency:-.73,phase:5.112}]]},
+    {name:"The Sentinel March",objective:"Sentries",arrows:17,controller:"ranged",motion:"patrol",
+      brief:"Defeat the five sentinels. Their blue shields stop arrows; strike while the orange cores are exposed. Dodge the bolts they fire.",
+      targets:[
+        ["sentinel",1230,190,{ampX:65,ampY:55,frequency:.65,phase:0,nextFire:3.0}],
+        ["sentinel",1650,340,{ampX:55,ampY:45,frequency:.57,phase:1.0,nextFire:4.1}],
+        ["sentinel",1320,555,{ampX:65,ampY:60,frequency:.72,phase:1.9,nextFire:5.2}],
+        ["sentinel",1690,750,{ampX:55,ampY:35,frequency:.63,phase:2.8,nextFire:6.3}],
+        ["sentinel",1530,540,{ampX:45,ampY:35,frequency:.60,phase:3.7,nextFire:7.6}]]},
+    {name:"Sanctuary",objective:"Captives",arrows:18,controller:"ranged",motion:"orbit",
+      brief:"Break all seven floating cages to free their inhabitants. The violet sentries fire bolts; you can shoot them down or dodge their attacks.",
+      targets:[
+        ["cage",1130,230,{ampX:130,ampY:95,frequency:.55,phase:0}],
+        ["cage",1550,285,{ampX:155,ampY:105,frequency:.61,phase:1.7}],
+        ["cage",1330,470,{ampX:155,ampY:120,frequency:.68,phase:3.0}],
+        ["cage",1180,720,{ampX:100,ampY:85,frequency:.59,phase:4.2}],
+        ["cage",1710,690,{ampX:115,ampY:100,frequency:.63,phase:5.2}],
+        ["cage",1080,440,{ampX:75,ampY:50,frequency:.61,phase:2.0}],
+        ["cage",1510,835,{ampX:105,ampY:35,frequency:.57,phase:4.8}],
+        ["guardian",1810,150,{motion:"patrol",ampX:35,ampY:30,frequency:.65,nextFire:2.4}],
+        ["guardian",1820,490,{motion:"patrol",ampX:35,ampY:50,frequency:.72,nextFire:4.5}],
+        ["guardian",1800,800,{motion:"patrol",ampX:35,ampY:35,frequency:.61,nextFire:6.6}]]},
+    {name:"The Shield Wall",objective:"Guards",arrows:20,controller:"shield",motion:"patrol",
+      brief:"Defeat eight guards. Each needs two body hits. Their tall shields overlap nearby lanes; aim at the exposed end of the body, and dodge incoming bolts.",
+      targets:[
+        ["shieldGuard",1180,180,{shieldOffset:28,ampX:34,ampY:19,frequency:.52,nextFire:3.0}],
+        ["shieldGuard",1410,272,{shieldOffset:-28,ampX:37,ampY:22,frequency:.57,nextFire:4.7}],
+        ["shieldGuard",1200,420,{shieldOffset:28,ampX:29,ampY:23,frequency:.47,nextFire:6.2}],
+        ["shieldGuard",1540,497,{shieldOffset:-28,ampX:31,ampY:20,frequency:.60,nextFire:7.8}],
+        ["shieldGuard",1210,680,{shieldOffset:28,ampX:35,ampY:20,frequency:.55,nextFire:9.6}],
+        ["shieldGuard",1580,755,{shieldOffset:-28,ampX:30,ampY:17,frequency:.48,nextFire:11.2}],
+        ["shieldGuard",1080,105,{shieldOffset:-28,ampX:25,ampY:15,frequency:.54,nextFire:12.9}],
+        ["shieldGuard",1650,850,{shieldOffset:28,ampX:25,ampY:15,frequency:.51,nextFire:14.5}]]},
+    {name:"The Mirror Vault",objective:"Crystals",arrows:27,controller:"mirror",
+      brief:"Break six crystals using the silver mirrors. Blue crystals need at least one ricochet; gold crystals need at least two. Direct shots are ineffective.",
+      targets:[
+        ["mirror",850,170,{angle:.20,length:240}],["mirror",850,775,{angle:-.21,length:240}],
+        ["mirror",1080,505,{angle:.21,length:240}],["mirror",650,360,{angle:-.17,length:240}],
+        ["mirror",500,95,{angle:.30,length:210}],["mirror",950,403,{angle:.22,length:185}],
+        ["mirror",500,825,{angle:-.29,length:210}],["mirror",960,524,{angle:-.20,length:185}],
+        ["mirrorCrystal",1400,392],["mirrorCrystal",1460,500],["mirrorCrystal",1700,780],
+        ["mirrorCrystal",1400,95],
+        ["mirrorCrystal",1710,285,{minBounces:2,points:450}],
+        ["mirrorCrystal",1630,655,{minBounces:2,points:450}]]},
+    {name:"The Stone Colossus",objective:"Boss HP",arrows:21,controller:"colossus",
+      brief:"Destroy the two golden armour plates (four hits each), then strike the exposed glowing core six times. Dodge the Colossus's bolts; it attacks faster when its core is exposed."},
+    {name:"Crystal Bridge",objective:"Crystals",arrows:18,controller:"gate",
+      brief:"Shoot the five crystals beyond the moving gateway. Time your shots through its travelling opening when the cyan edges glow. The gateway periodically closes completely.",
+      targets:[
+        ["gate",990,460,{ampY:310,frequency:.67,phase:0,gapHalf:70}],
+        ["bridgeCrystal",1270,205],["bridgeCrystal",1530,380],
+        ["bridgeCrystal",1700,575],["bridgeCrystal",1430,740],
+        ["bridgeCrystal",1580,290]]},
+    {name:"The Hollow Cavern",objective:"Incoming",arrows:20,controller:"wave",hazard:"cavernBat",setting:"cavern",
+      brief:"Survive five swarms of small cave gliders. They swoop in irregular paths; shoot them for points or dodge until the last one passes.",
+      waves:[[.5,160,385,0],[1.06,410,420,0],[1.62,665,400,0],[2.18,800,445,0],
+        [6.24,325,455,0],[6.8,590,430,0],[7.36,115,465,0],[7.92,760,450,0],
+        [11.84,180,480,0],[12.33,445,465,0],[12.82,720,495,0],[13.31,550,480,0],
+        [17.16,790,510,0],[17.65,230,485,0],[18.14,570,520,0],[18.63,365,500,0],
+        [22.7,145,470,0],[23.26,530,500,0],[23.82,810,520,0],[24.38,350,490,0],[24.94,650,510,0]]},
+    {name:"The Storm Herald",objective:"Boss HP",arrows:24,controller:"herald",setting:"storm",
+      brief:"The storm engine is shielded while charging and firing. Dodge its spreads, then hit its amber heart during recovery. Ten successful hits destroy it."},
+    {name:"The Watchtowers",objective:"Towers",arrows:23,controller:"ranged",setting:"citadel",
+      brief:"Destroy eight floating watchtowers, two hits each. Their turrets launch horizontal bolts and occasional aimed salvos from different heights.",
+      targets:[["watchtower",1100,140,{nextFire:2.1}],["watchtower",1590,235,{nextFire:3.3}],
+        ["watchtower",1250,385,{nextFire:4.5}],["watchtower",1740,510,{nextFire:5.7}],
+        ["watchtower",1120,650,{nextFire:6.9}],["watchtower",1590,790,{nextFire:8.1}],
+        ["watchtower",1430,115,{nextFire:9.3}],["watchtower",1280,870,{nextFire:10.5}]]},
+    {name:"The Guardians",objective:"Guardians",arrows:24,controller:"linked",setting:"citadel",motion:"patrol",
+      brief:"Four linked pairs protect one another. Only the amber member of each pair can be hit; the blue one is shielded. They exchange roles, and a lone guardian loses its shield. Each needs two hits.",
+      targets:[["linkGuard",1160,130,{pair:0,role:0,ampX:45,ampY:35,frequency:.55,nextFire:3}],
+        ["linkGuard",1640,205,{pair:0,role:1,ampX:40,ampY:35,frequency:.62,nextFire:4.6}],
+        ["linkGuard",1190,325,{pair:1,role:0,ampX:42,ampY:40,frequency:.58,nextFire:5.5}],
+        ["linkGuard",1680,400,{pair:1,role:1,ampX:46,ampY:40,frequency:.66,nextFire:7.1}],
+        ["linkGuard",1170,515,{pair:2,role:0,ampX:35,ampY:38,frequency:.61,nextFire:7.9}],
+        ["linkGuard",1630,590,{pair:2,role:1,ampX:38,ampY:30,frequency:.56,nextFire:9.2}],
+        ["linkGuard",1200,710,{pair:3,role:0,ampX:35,ampY:35,frequency:.59,nextFire:10.4}],
+        ["linkGuard",1690,800,{pair:3,role:1,ampX:40,ampY:30,frequency:.63,nextFire:11.8}]]},
+    {name:"The Observatory",objective:"Stars",arrows:27,controller:"observatory",setting:"night",
+      brief:"Strike all six moving stars. The rotating brass arms stop arrows, so time your shots through their gaps. Their central pivots are solid too.",
+      targets:[["rotor",790,290,{length:490,frequency:.83,phase:.35}],["rotor",970,680,{length:430,frequency:-.72,phase:1.9}],
+        ["star",1380,145,{motion:"vertical",ampY:44,frequency:.63}],["star",1660,270,{motion:"vertical",ampY:55,frequency:.72}],
+        ["star",1320,410,{motion:"vertical",ampY:60,frequency:.68}],["star",1740,540,{motion:"vertical",ampY:48,frequency:.77}],
+        ["star",1420,690,{motion:"vertical",ampY:52,frequency:.58}],["star",1700,825,{motion:"vertical",ampY:30,frequency:.65}]]},
+    {name:"The Last Marksman",objective:"Rival HP",arrows:29,controller:"marksman",setting:"night",
+      brief:"Defeat the rival archer in a twelve-hit duel. Watch the red aiming line before each volley. The rival tracks your position and sidesteps incoming arrows; lead your shots and keep moving."}
+  ];
+
+  const ROMANIAN={
+  "Preparing offline play…": "Se pregătește jocul offline…",
+  "Ready to play offline.": "Gata pentru joc offline.",
+  "Offline setup unavailable. Open the hosted HTTPS game to install.": "Modul offline nu este disponibil. Deschide jocul găzduit prin HTTPS pentru instalare.",
+  "An update is available. You can install it now.": "Este disponibilă o actualizare. O poți instala acum.",
+  "Update now": "Actualizează acum",
+  "Updating…": "Se actualizează…",
+  "Update did not finish. Try again when online.": "Actualizarea nu s-a finalizat. Încearcă din nou când ai internet.",
+  "Settings": "Setări",
+  "Close settings": "Închide setările",
+  "Paused": "Pauză",
+  "Resume": "Continuă",
+  "Your level is paused. Resume when you are ready.": "Nivelul este pe pauză. Continuă când ești gata.",
+  "Slide on the range to aim.": "Glisează pe teren pentru a ținti.",
+  "Rotate to landscape for more room to play.": "Rotește tableta pe orizontală pentru mai mult spațiu.",
+  "Nock": "Pune săgeata",
+  "Shoot": "Trage",
+  "Draw": "Întinde",
+  "Release": "Eliberează",
+  "Nock arrow": "Pune săgeata pe coardă",
+  "Press and release to shoot": "Apasă și eliberează pentru a trage",
+  "Hold to draw, then release": "Ține apăsat pentru a întinde arcul, apoi eliberează",
+  "Lift your finger to fire": "Ridică degetul pentru a trage",
+  "Bow and arrow game. Slide vertically on the range to position the archer. Use the shooting button to nock, draw and fire.": "Joc cu arc și săgeți. Glisează vertical pe teren pentru a deplasa arcașul. Folosește butonul de tragere pentru a pune săgeata pe coardă, a întinde arcul și a trage.",
+  "Pop every balloon. Slide vertically to aim. Tap Nock, then press and release the shooting button. Try piercing more than one target with one arrow.": "Sparge toate baloanele. Glisează vertical pentru a ținti. Apasă «Pune săgeata», apoi apasă și eliberează butonul de tragere. Încearcă să străpungi mai multe ținte cu o singură săgeată.",
+  "Slide a finger vertically on the range to move the archer. Tap Nock, then press and release the shooting button with another finger. You can aim while drawing; nock again before each shot. Straight mode fires at fixed speed; Ballistic mode adds gravity and draw strength. Hold for one second for full power, then release before your hands shake and the bow fires on its own. Easy Mode gives 30% more arrows, rounded to the nearest whole arrow. You can change it before your first shot of each level. Crosswind adds changing gusts in either trajectory mode; watch the windsock to judge their direction and strength. Arrows pierce balloons and lanterns but stop at solid targets. Avoid blue shield balloons and dodge incoming hazards. Health carries between rounds; earn one health per 1,000 points (up to five). Losing all health or arrows ends the run.": "Glisează vertical cu un deget pe teren pentru a deplasa arcașul. Apasă «Pune săgeata», apoi apasă și eliberează butonul de tragere cu celălalt deget. Poți ținti în timp ce întinzi arcul; pune o nouă săgeată înainte de fiecare lovitură. În modul drept, săgețile au viteză fixă; în modul balistic contează gravitația și forța de întindere. Ține apăsat o secundă pentru putere maximă, apoi eliberează înainte să îți tremure mâinile și arcul să tragă automat. Modul ușor oferă cu 30% mai multe săgeți, rotunjit la cel mai apropiat număr întreg. Îl poți schimba înaintea primei lovituri din fiecare nivel. Vântul variabil deviază săgețile în ambele moduri; urmărește mâneca de vânt pentru direcție și intensitate. Săgețile străpung baloanele și felinarele, dar se opresc în țintele solide. Evită baloanele albastre protejate și ferește-te de pericole. Viața se păstrează între niveluri; primești un punct de viață la fiecare 1.000 de puncte (maximum cinci). Dacă rămâi fără viață sau săgeți, campania se încheie.",
+  "First Flight": "Primul zbor",
+  "Pop every balloon. Move vertically, right-click to nock and left-click to release. Try piercing more than one target with one arrow.": "Sparge toate baloanele. Deplasează arcașul pe verticală, pune săgeata pe coardă cu clic dreapta și trage cu clic stânga. Încearcă să străpungi mai multe ținte cu o singură săgeată.",
+  "The Rising Fair": "Târgul baloanelor",
+  "Pop the warm-coloured balloons as they rise. Leave the blue shield balloons alone: each costs 150 points.": "Sparge baloanele în culori calde pe măsură ce se ridică. Evită baloanele albastre protejate de scut: fiecare te costă 150 de puncte.",
+  "Lantern Keepers": "Păzitorii felinarelor",
+  "Extinguish all eight enchanted lanterns. They follow crossing, curved paths; lead your shots.": "Stinge toate cele opt felinare fermecate. Urmează traiectorii curbe care se intersectează; țintește puțin înaintea lor.",
+  "Swamp Crossing": "Traversarea mlaștinii",
+  "Survive four waves of marsh beetles. Shoot them for points or let them pass harmlessly; avoid contact. Keep at least one arrow if you plan to dodge.": "Supraviețuiește celor patru valuri de gândaci de mlaștină. Împușcă-i pentru puncte sau lasă-i să treacă; evită contactul. Păstrează cel puțin o săgeată dacă vrei doar să te ferești.",
+  "The Pendulum": "Pendulul",
+  "Hit all four swinging brass targets. Their ropes are harmless and arrows stop when they hit a target.": "Lovește toate cele patru ținte de alamă care se leagănă. Frânghiile nu opresc săgețile, însă țintele da.",
+  "Stormfront": "Frontul furtunii",
+  "Ride out a storm of spinning debris. Shoot the fragments or dodge them. Watch their diagonal paths and the windsock.": "Rezistă furtunii de fragmente care se rotesc. Împușcă-le sau ferește-te de ele. Urmărește traiectoriile diagonale și mâneca de vânt.",
+  "The Caravan": "Caravana",
+  "Escort the five blue sky-caravans across the range. Shoot the rust-coloured raiders before they close in. At least four caravans must reach safety; each can withstand one hit. Friendly fire also damages them.": "Escortează cele cinci caravane aeriene albastre. Împușcă atacatorii ruginii înainte să se apropie. Cel puțin patru caravane trebuie să ajungă în siguranță; fiecare poate suporta o lovitură. Și săgețile tale le pot răni.",
+  "Ironwood Gate": "Poarta lemnului de fier",
+  "Destroy five armoured ironwood sentries. Their steel shells stop arrows; aim at the exposed golden cores above or below the armour.": "Distruge cele cinci santinele blindate din lemn de fier. Învelișurile de oțel opresc săgețile; țintește miezurile aurii expuse deasupra sau dedesubtul armurii.",
+  "Alchemist's Grove": "Dumbrava alchimistului",
+  "Break five moving violet stone seals. Time each shot to pass through a moving turquoise rune first. Ordinary arrows cannot damage the seals; runes remain active.": "Sparge cele cinci sigilii violete de piatră aflate în mișcare. Fă ca fiecare săgeată să treacă mai întâi printr-o rună turcoaz mobilă. Săgețile obișnuite nu pot sparge sigiliile; runele rămân active.",
+  "Clockwork Gallery": "Galeria mecanică",
+  "Hit the eight copper cogs mounted on two rotating machines. Their spokes and hubs are harmless.": "Lovește cele opt roți dințate de cupru montate pe două mecanisme rotative. Spițele și axele nu opresc săgețile.",
+  "The Sentinel March": "Marșul santinelelor",
+  "Defeat the five sentinels. Their blue shields stop arrows; strike while the orange cores are exposed. Dodge the bolts they fire.": "Învinge cele cinci santinele. Scuturile albastre opresc săgețile; lovește când miezurile portocalii sunt expuse. Ferește-te de proiectilele lor.",
+  "Sanctuary": "Sanctuarul",
+  "Break all seven floating cages to free their inhabitants. The violet sentries fire bolts; you can shoot them down or dodge their attacks.": "Sparge toate cele șapte colivii plutitoare pentru a elibera prizonierii. Santinelele violete lansează proiectile; le poți doborî sau poți evita atacurile.",
+  "The Shield Wall": "Zidul de scuturi",
+  "Defeat eight guards. Each needs two body hits. Their tall shields overlap nearby lanes; aim at the exposed end of the body, and dodge incoming bolts.": "Învinge cei opt gardieni. Fiecare necesită două lovituri în corp. Scuturile lor înalte se suprapun; țintește partea descoperită a corpului și ferește-te de proiectile.",
+  "The Mirror Vault": "Sala oglinzilor",
+  "Break six crystals using the silver mirrors. Blue crystals need at least one ricochet; gold crystals need at least two. Direct shots are ineffective.": "Sparge șase cristale folosind oglinzile argintii. Cristalele albastre necesită cel puțin un ricoșeu, iar cele aurii cel puțin două. Loviturile directe nu au efect.",
+  "The Stone Colossus": "Colosul de piatră",
+  "Destroy the two golden armour plates (four hits each), then strike the exposed glowing core six times. Dodge the Colossus's bolts; it attacks faster when its core is exposed.": "Distruge cele două plăci aurii de armură (patru lovituri fiecare), apoi lovește de șase ori miezul luminos expus. Ferește-te de proiectilele colosului; atacă mai des când miezul este descoperit.",
+  "Crystal Bridge": "Podul de cristal",
+  "Shoot the five crystals beyond the moving gateway. Time your shots through its travelling opening when the cyan edges glow. The gateway periodically closes completely.": "Lovește cele cinci cristale dincolo de poarta mobilă. Trage prin deschiderea care se deplasează când marginile turcoaz sunt luminoase. Poarta se închide complet la intervale regulate.",
+  "The Hollow Cavern": "Caverna liliecilor",
+  "Survive five swarms of small cave gliders. They swoop in irregular paths; shoot them for points or dodge until the last one passes.": "Supraviețuiește celor cinci roiuri de lilieci. Aceștia se năpustesc pe traiectorii neregulate; împușcă-i pentru puncte sau ferește-te până trece ultimul.",
+  "The Storm Herald": "Vestitorul furtunii",
+  "The storm engine is shielded while charging and firing. Dodge its spreads, then hit its amber heart during recovery. Ten successful hits destroy it.": "Mecanismul furtunii este protejat de scut când se încarcă și trage. Ferește-te de salve, apoi lovește-i inima de chihlimbar în timpul pauzei. Zece lovituri reușite îl distrug.",
+  "The Watchtowers": "Turnurile de veghe",
+  "Destroy eight floating watchtowers, two hits each. Their turrets launch horizontal bolts and occasional aimed salvos from different heights.": "Distruge opt turnuri de veghe plutitoare, câte două lovituri fiecare. Turelele lansează proiectile orizontale și, uneori, salve țintite de la înălțimi diferite.",
+  "The Guardians": "Gardienii",
+  "Four linked pairs protect one another. Only the amber member of each pair can be hit; the blue one is shielded. They exchange roles, and a lone guardian loses its shield. Each needs two hits.": "Patru perechi de gardieni se protejează reciproc. Doar gardianul de culoarea chihlimbarului poate fi lovit; cel albastru are scut. Își schimbă rolurile, iar un gardian rămas singur își pierde scutul. Fiecare necesită două lovituri.",
+  "The Observatory": "Observatorul",
+  "Strike all six moving stars. The rotating brass arms stop arrows, so time your shots through their gaps. Their central pivots are solid too.": "Lovește toate cele șase stele în mișcare. Brațele rotative de alamă opresc săgețile, așa că trage la momentul potrivit prin spațiile libere. Și axele centrale sunt solide.",
+  "The Last Marksman": "Ultimul arcaș",
+  "Defeat the rival archer in a twelve-hit duel. Watch the red aiming line before each volley. The rival tracks your position and sidesteps incoming arrows; lead your shots and keep moving.": "Învinge arcașul rival într-un duel de douăsprezece lovituri. Urmărește linia roșie de țintire înaintea fiecărei salve. Rivalul îți urmărește poziția și se ferește de săgeți; anticipează-i mișcarea și nu sta pe loc.",
+  "Bow & Arrow": "Arc și săgeată",
+  "Level": "Nivel",
+  "Score": "Scor",
+  "Arrows": "Săgeți",
+  "Targets": "Ținte",
+  "Health": "Viață",
+  "Lanterns": "Felinare",
+  "Incoming": "Pericole",
+  "Travellers": "Caravane",
+  "Sentries": "Santinele",
+  "Seals": "Sigilii",
+  "Captives": "Prizonieri",
+  "Guards": "Gardieni",
+  "Crystals": "Cristale",
+  "Boss HP": "Viață adversar",
+  "Towers": "Turnuri",
+  "Guardians": "Gardieni",
+  "Stars": "Stele",
+  "Rival HP": "Viață rival",
+  "Game statistics": "Statistici de joc",
+  "Game controls": "Comenzi de joc",
+  "Bow and arrow game. Move the mouse up or down to position the archer. Right-click to nock an arrow, then left-click and release to shoot.": "Joc de tir cu arcul. Mișcă mouse-ul în sus sau în jos pentru a poziționa arcașul. Pune săgeata pe coardă cu clic dreapta, apoi apasă și eliberează butonul stâng pentru a trage.",
+  "Player profile": "Profil jucător",
+  "New player name": "Numele jucătorului nou",
+  "Enter your name": "Introdu numele",
+  "Import JSON": "Importă JSON",
+  "Export JSON": "Exportă JSON",
+  "Developer tools": "Opțiuni dezvoltator",
+  "Load any implemented round in an isolated test run. This replaces the current run.": "Încarcă orice nivel într-un test separat. Acesta înlocuiește sesiunea curentă.",
+  "Test level": "Nivel de test",
+  "Load test level": "Încarcă nivelul",
+  "Test incoming shot": "Testează un proiectil",
+  "New campaign": "Campanie nouă",
+  "Close": "Închide",
+  "↻ Restart run": "↻ Reia campania",
+  "Restart the campaign from the beginning (or restart the developer test)": "Reîncepe campania sau testul de la început",
+  "Toggle sound": "Activează sau dezactivează sunetul",
+  "Toggle ballistic difficulty": "Schimbă tipul traiectoriei",
+  "Toggle changing random crosswind on every level": "Activează sau dezactivează vântul variabil în toate nivelurile",
+  "30% more arrows. May be changed before the first shot of each level.": "Cu 30% mai multe săgeți. Poate fi schimbat înaintea primei lovituri din fiecare nivel.",
+  "Locked until the next level.": "Blocat până la nivelul următor.",
+  "Available at the start of a level.": "Disponibil la începutul unui nivel.",
+  "How to play": "Cum se joacă",
+  "Players / saves": "Jucători / salvări",
+  "Return to player profiles; the current level will restart when resumed": "Revino la profiluri; nivelul curent va fi reluat de la început",
+  "Bow draw strength": "Forța de întindere a arcului",
+  "On": "Pornit",
+  "Off": "Oprit",
+  "Straight": "Dreaptă",
+  "Ballistic": "Balistică",
+  "Trajectory: {0}": "Traiectorie: {0}",
+  "Crosswind: {0}": "Vânt: {0}",
+  "Easy Mode: {0}": "Mod ușor: {0}",
+  "♫ Sound: {0}": "♫ Sunet: {0}",
+  "Draw {0}%": "Întindere {0}%",
+  "Shaking!": "Tremur!",
+  "Full draw": "Întindere completă",
+  "Select a player": "Alege un jucător",
+  "Continue from a saved level, or begin a new campaign.": "Continuă de la nivelul salvat sau începe o campanie nouă.",
+  "Start campaign": "Începe campania",
+  "Continue campaign": "Continuă campania",
+  "Restart campaign": "Reîncepe campania",
+  "+ New player": "+ Jucător nou",
+  "Completed": "Finalizată",
+  "Level {0}": "Nivel {0}",
+  "Level: {0} / {1}{2}\nScore: {3}    Best: {4}\nFurthest level: {5}": "Nivel: {0} / {1}{2}\nScor: {3}    Record: {4}\nCel mai avansat nivel: {5}",
+  " · Completed": " · Finalizată",
+  "{0} · Best: {1}": "{0} · Record: {1}",
+  "Expected a version 1 players.json file with up to 10 profiles.": "Este necesar un fișier players.json, versiunea 1, cu cel mult 10 profiluri.",
+  "Invalid or duplicate player profile. No profiles were changed.": "Profil invalid sau duplicat. Niciun profil nu a fost modificat.",
+  "Browser saves could not be loaded. Import a backup or export your profiles manually.": "Salvările din browser nu au putut fi încărcate. Importă o copie de rezervă sau exportă profilurile manual.",
+  "Browser storage unavailable. Export players.json to keep your progress.": "Stocarea în browser nu este disponibilă. Exportă players.json pentru a păstra progresul.",
+  "Enter a name of 1–32 characters.": "Introdu un nume de 1–32 de caractere.",
+  "That name already exists. Select its profile instead.": "Acest nume există deja. Selectează profilul corespunzător.",
+  "Replace {0} and erase their saved progress and personal record?": "Înlocuiești profilul {0} și ștergi progresul și recordul său?",
+  "The profile limit is 10. Importing will remove: {0}. Continue?": "Limita este de 10 profiluri. Importul va elimina: {0}. Continui?",
+  "Restart {0}'s campaign from level 1? Their high score and furthest level will be kept.": "Reîncepi campania jucătorului {0} de la nivelul 1? Recordul și cel mai avansat nivel vor fi păstrate.",
+  "Exported players.json.": "Fișierul players.json a fost exportat.",
+  "Could not export profiles. Try another browser.": "Profilurile nu au putut fi exportate. Încearcă alt browser.",
+  "The save file is too large.": "Fișierul de salvare este prea mare.",
+  "Profiles imported. Personal records preserved.": "Profilurile au fost importate. Recordurile personale au fost păstrate.",
+  "The file could not be read.": "Fișierul nu a putut fi citit.",
+  "Import failed: {0}": "Import eșuat: {0}",
+  "Invalid JSON file.": "Fișier JSON invalid.",
+  "Return to player profiles? The current level will restart when resumed.": "Revii la profiluri? Nivelul curent va fi reluat de la început.",
+  "Round cleared": "Nivel trecut",
+  "The final shot": "Ultima săgeată",
+  "Nicely done!": "Bravo!",
+  "You cleared {0}. Score: {1}.": "Ai trecut de nivelul «{0}». Scor: {1}.",
+  "Next: {0}. {1}": "Urmează: {0}. {1}",
+  "Finish": "Încheie",
+  "Next level": "Nivelul următor",
+  "Run over": "Campanie încheiată",
+  "{0} You reached level {1} with {2} points.": "{0} Ai ajuns la nivelul {1} cu {2} puncte.",
+  "Retry test": "Repetă testul",
+  "Retry level": "Repetă nivelul",
+  "Test complete": "Test finalizat",
+  "Campaign complete": "Campanie finalizată",
+  "Master of the bow": "Maestru al arcului",
+  "Test finished with {0} points.": "Testul s-a încheiat cu {0} puncte.",
+  "You cleared all {0} levels and scored {1} points.": "Ai trecut toate cele {0} niveluri și ai obținut {1} puncte.",
+  "Play again": "Joacă din nou",
+  "Caravan lost": "Caravană pierdută",
+  "At least four travellers must reach safety.": "Cel puțin patru caravane trebuie să ajungă în siguranță.",
+  "Out of health": "Ai rămas fără viață",
+  "You have no health left.": "Nu mai ai puncte de viață.",
+  "Out of arrows": "Ai rămas fără săgeți",
+  "The quiver is empty.": "Tolba este goală.",
+  "Field notes": "Instrucțiuni",
+  "Back": "Înapoi",
+  "Test · ": "Test · ",
+  "Slide the archer with the mouse. Right-click to nock one arrow, then hold and release the left mouse button to shoot. Nock again before each shot. Straight mode fires at fixed speed; Ballistic mode adds gravity and draw strength. Hold for one second for full power, then release before your hands shake and the bow fires on its own. Easy Mode gives 30% more arrows, rounded to the nearest whole arrow. You can change it before your first shot of each level. Crosswind adds changing gusts in either trajectory mode; watch the windsock to judge their direction and strength. Arrows pierce balloons and lanterns but stop at solid targets. Avoid blue shield balloons and dodge incoming hazards. Health carries between rounds; earn one health per 1,000 points (up to five). Losing all health or arrows ends the run.": "Deplasează arcașul cu mouse-ul. Pune o săgeată pe coardă cu clic dreapta, apoi ține apăsat și eliberează butonul stâng pentru a trage. Pune o nouă săgeată pe coardă înaintea fiecărei lovituri. În modul drept, săgețile au viteză fixă; în modul balistic contează gravitația și forța de întindere. Ține apăsat o secundă pentru putere maximă, apoi eliberează înainte să îți tremure mâinile și arcul să tragă automat. Modul ușor oferă cu 30% mai multe săgeți, rotunjit la cel mai apropiat număr întreg. Îl poți schimba înaintea primei lovituri din fiecare nivel. Vântul variabil deviază săgețile în ambele moduri; urmărește mâneca de vânt pentru direcție și intensitate. Săgețile străpung baloanele și felinarele, dar se opresc în țintele solide. Evită baloanele albastre protejate și ferește-te de pericole. Viața se păstrează între niveluri; primești un punct de viață la fiecare 1.000 de puncte (maximum cinci). Dacă rămâi fără viață sau săgeți, campania se încheie."
+};
+  // Localized presentation only; saved profile keys, game data and physics stay invariant.
+  const LANGUAGE_KEY="bow-and-arrow.language";
+  let language="en",overlayModel=null,profileStatusMessage="";
+  let pwaRegistration=null,pwaStatus="idle",pwaUpdateReady=false,pwaApplying=false,pwaTimeout=null;
+  let pwaHadController=false,pwaReloadNeeded=false;
+  const pwaSW=globalThis.navigator?.serviceWorker;
+  const message=(key,...args)=>({key,args});
+  const TOUCH_COPY={"Slide the archer with the mouse. Right-click to nock one arrow, then hold and release the left mouse button to shoot. Nock again before each shot. Straight mode fires at fixed speed; Ballistic mode adds gravity and draw strength. Hold for one second for full power, then release before your hands shake and the bow fires on its own. Easy Mode gives 30% more arrows, rounded to the nearest whole arrow. You can change it before your first shot of each level. Crosswind adds changing gusts in either trajectory mode; watch the windsock to judge their direction and strength. Arrows pierce balloons and lanterns but stop at solid targets. Avoid blue shield balloons and dodge incoming hazards. Health carries between rounds; earn one health per 1,000 points (up to five). Losing all health or arrows ends the run.": "Slide a finger vertically on the range to move the archer. Tap Nock, then press and release the shooting button with another finger. You can aim while drawing; nock again before each shot. Straight mode fires at fixed speed; Ballistic mode adds gravity and draw strength. Hold for one second for full power, then release before your hands shake and the bow fires on its own. Easy Mode gives 30% more arrows, rounded to the nearest whole arrow. You can change it before your first shot of each level. Crosswind adds changing gusts in either trajectory mode; watch the windsock to judge their direction and strength. Arrows pierce balloons and lanterns but stop at solid targets. Avoid blue shield balloons and dodge incoming hazards. Health carries between rounds; earn one health per 1,000 points (up to five). Losing all health or arrows ends the run.", "Pop every balloon. Move vertically, right-click to nock and left-click to release. Try piercing more than one target with one arrow.": "Pop every balloon. Slide vertically to aim. Tap Nock, then press and release the shooting button. Try piercing more than one target with one arrow.", "Bow and arrow game. Move the mouse up or down to position the archer. Right-click to nock an arrow, then left-click and release to shoot.": "Bow and arrow game. Slide vertically on the range to position the archer. Use the shooting button to nock, draw and fire."};
+  function tr(value){
+    const original=typeof value==="object"&&value!==null?value.key:value;
+    const key=touchMode&&Object.hasOwn(TOUCH_COPY,original)?TOUCH_COPY[original]:original;
+    const args=typeof value==="object"&&value!==null?value.args:[];
+    const format=language==="ro"&&Object.hasOwn(ROMANIAN,key)?ROMANIAN[key]:String(key??"");
+    return format.replace(/\{(\d+)\}/g,(_,n)=>{
+      const a=args[Number(n)];return typeof a==="object"&&a!==null?tr(a):String(a??"");
+    });
+  }
+  function loadLanguage(){
+    try{if(globalThis.localStorage.getItem(LANGUAGE_KEY)==="ro")language="ro";}catch(e){}
+  }
+  function switchLanguage(){
+    language=language==="en"?"ro":"en";
+    try{globalThis.localStorage.setItem(LANGUAGE_KEY,language);}catch(e){}
+    updateLanguageUI();
+  }
+  function updateLanguageUI(){
+    if(document.documentElement)document.documentElement.lang=language;
+    document.title=tr("Bow & Arrow");
+    const staticLabels={brandTitle:"Bow & Arrow",levelLabel:"Level",scoreLabel:"Score",arrowsLabel:"Arrows",healthLabel:"Health",
+      profileSelectLabel:"Player profile",profileNameLabel:"New player name",profileImport:"Import JSON",profileExport:"Export JSON",
+      devTitle:"Developer tools",devIntro:"Load any implemented round in an isolated test run. This replaces the current run.",
+      devLoad:"Load test level",devHazard:"Test incoming shot",devCampaign:"New campaign",devClose:"Close",
+      restartBtn:"↻ Restart run",helpBtn:"How to play",profilesBtn:"Players / saves",touchDevBtn:"Developer tools",
+      touchHint:"Slide on the range to aim.",rotateHint:"Rotate to landscape for more room to play.",touchPauseTitle:"Paused",settingsPausedLabel:"Paused",
+      touchPauseText:"Your level is paused. Resume when you are ready.",touchResume:"Resume"};
+    for(const [id,key] of Object.entries(staticLabels))$(id).textContent=tr(key);
+    const titles={restartBtn:"Restart the campaign from the beginning (or restart the developer test)",soundBtn:"Toggle sound",
+      trajectoryBtn:"Toggle ballistic difficulty",windBtn:"Toggle changing random crosswind on every level",
+      profilesBtn:"Return to player profiles; the current level will restart when resumed"};
+    for(const [id,key] of Object.entries(titles))$(id).title=tr(key);
+    const labels={game:"Bow and arrow game. Move the mouse up or down to position the archer. Right-click to nock an arrow, then left-click and release to shoot.",
+      hudSection:"Game statistics",sidebarSection:"Game controls",devLevel:"Test level",drawTrack:"Bow draw strength"};
+    for(const [id,key] of Object.entries(labels))$(id).setAttribute("aria-label",tr(key));
+    $("profileName").placeholder=tr("Enter your name");
+    const btn=$("languageBtn");btn.textContent=language.toUpperCase();
+    btn.title=language==="en"?"Schimbă în română":"Switch to English";
+    btn.setAttribute("aria-label",btn.title);
+    ui.sound.textContent=tr(message("♫ Sound: {0}",message(soundOn?"On":"Off")));
+    ui.trajectory.textContent=tr(message("Trajectory: {0}",message(ballistic?"Ballistic":"Straight")));
+    ui.windToggle.textContent=tr(message("Crosswind: {0}",message(crosswind?"On":"Off")));
+    updateEasyModeUI();updateDrawUI();updateHud();updateSaveWarning();
+    for(const option of ui.devLevel.children){
+      const index=Number(option.value);if(levelData[index])option.textContent=(index+1)+" · "+tr(levelData[index].name);
+    }
+    updateDeveloperBrief();
+    if(overlayModel)renderOverlay();
+    if(state==="title"&&!helpOpen){const current=$("profileSelect").value;refreshProfilePicker(current);}
+    $("profileStatus").textContent=tr(profileStatusMessage);
+  }
+
+  // Live campaign state is separate from durable level checkpoints and developer tests.
+  const START_HEALTH=3,MAX_HEALTH=5,HEALTH_REWARD_POINTS=1000,HIT_COOLDOWN=1.0;
+  // Global speed tuning affects hostile shots and approaching enemies only.
+  const HOSTILE_SPEED_SCALE=.70,WAVE_SPEED_SCALE=.85,CAVERN_BAT_SPEED_SCALE=.675,COLOSSUS_PLATE_HP=4,COLOSSUS_CORE_HP=6;
+  const campaign={index:0,score:0,rewardMilestone:0,health:START_HEALTH,mode:"campaign",testStart:0,profileId:null};
+  let activeLevel=null, particles=[], shotsLeft=9,devOpen=false;
+  let state="title", pointer={x:860,y:520,inside:false}, soundOn=true, audio=null;
+  let lastTime=0, elapsed=0, wind=0, windY=0, helpOpen=false, previousOverlay=null;
+  let crosswind=false,baseWind=0,gustFrom={x:0,y:0},gustTo={x:0,y:0},gustTime=0,gustDuration=3;
+  const EASY_AMMO_MULTIPLIER=1.30;
+  let easyMode=false,firedThisLevel=false;
+  let ballistic=false,nocked=false,heldPointer=null,heldTime=0,heldStarted=0,heldSurface=null;
+  let aimPointer=null,touchButtonPointer=null,paused=false,settingsOpen=false;
+  const FULL_DRAW=1, SHAKE_AFTER=FULL_DRAW+2.5, AUTO_RELEASE=SHAKE_AFTER+1;
+  // Scale speeds and gravity with the wider view to retain familiar screen-space flight times.
+  const BALLISTIC_GRAVITY=480,MIN_SPEED=180,MAX_SPEED=2900,STRAIGHT_SPEED=1300,WIND_ACCEL=240,CROSSWIND_ACCEL=180;
+  const groundY=918;
+  const bow={x:112,y:704,invulnerable:0};
+  const bowMinY=48,bowMaxY=groundY-12;
+  const rand=(a,b)=>a+Math.random()*(b-a);
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+  // Entity and projectile stores are independent of level definitions.
+  const entityTypes={
+    balloon:{r:22,hp:1,points:100,pierce:true,render:drawBalloon,burstColor:"#f27b8d"},
+    target:{r:29,hp:1,points:150,pierce:false,render:drawTarget,burstColor:"#f2c56c"},
+    protected:{r:24,hp:1,points:-150,pierce:true,required:false,render:drawProtected,burstColor:"#86c6db"},
+    lantern:{r:30,hp:1,points:150,pierce:true,render:drawLantern,burstColor:"#98ebaf"},
+    beetle:{speedScale:WAVE_SPEED_SCALE,r:35,hp:1,points:120,pierce:false,team:"hostile",damage:1,incoming:true,despawnLeft:true,render:drawBeetle,burstColor:"#9cad56"},
+    pendulum:{r:34,hp:1,points:200,pierce:false,render:drawPendulum,burstColor:"#e7b958"},
+    debris:{speedScale:WAVE_SPEED_SCALE,r:25,hp:1,points:140,pierce:true,team:"hostile",damage:1,incoming:true,despawnLeft:true,render:drawDebris,burstColor:"#c9a477"},
+    caravan:{r:38,hp:2,points:0,pierce:false,team:"friendly",required:false,render:drawCaravan,burstColor:"#89cbdf"},
+    raider:{r:30,hp:1,points:180,pierce:false,team:"hostile",damage:1,incoming:true,required:false,despawnLeft:true,render:drawRaider,burstColor:"#df946c"},
+    armored:{r:34,hp:1,points:250,pierce:false,zones:armorZones,render:drawArmored,burstColor:"#e9bd67"},
+    rune:{r:39,hp:1,points:0,pierce:true,required:false,render:drawRune,burstColor:"#8ef2c1"},
+    seal:{r:23,hp:1,points:250,pierce:false,render:drawSeal,burstColor:"#c6a9f6"},
+    cog:{r:30,hp:1,points:170,pierce:false,render:drawCog,burstColor:"#dfad70"},
+    sentinel:{r:39,hp:1,points:280,pierce:false,team:"hostile",render:drawSentinel,burstColor:"#f2ad65"},
+    cage:{r:35,hp:1,points:220,pierce:false,render:drawCage,burstColor:"#9be3be"},
+    guardian:{r:32,hp:1,points:180,pierce:false,team:"hostile",required:false,render:drawGuardian,burstColor:"#b3a1de"},
+    shieldGuard:{r:39,hp:2,points:270,pierce:false,team:"hostile",zones:shieldZones,render:drawShieldGuard,burstColor:"#d2a06d"},
+    mirror:{r:0,hp:1,points:0,pierce:false,required:false,zones:mirrorZones,render:drawMirror,burstColor:"#b5e0e5"},
+    mirrorCrystal:{r:35,hp:1,points:300,minBounces:1,pierce:false,render:drawMirrorCrystal,burstColor:"#8fd3ed"},
+    colossus:{r:100,hp:COLOSSUS_PLATE_HP*2+COLOSSUS_CORE_HP,points:1400,pierce:false,team:"hostile",zones:colossusZones,render:drawColossus,burstColor:"#dfab72"},
+    gate:{r:0,hp:1,points:0,pierce:false,required:false,zones:gateZones,render:drawGate,burstColor:"#a5d6e5"},
+    bridgeCrystal:{r:29,hp:1,points:250,pierce:false,render:drawBridgeCrystal,burstColor:"#ace6c8"},
+    cavernBat:{speedScale:CAVERN_BAT_SPEED_SCALE,r:23,hp:1,points:150,pierce:false,team:"hostile",damage:1,incoming:true,despawnLeft:true,render:drawCavernBat,burstColor:"#b6a1e2"},
+    herald:{r:64,hp:10,points:1700,pierce:false,team:"hostile",render:drawHerald,burstColor:"#f8c677"},
+    watchtower:{r:40,hp:2,points:310,pierce:false,team:"hostile",render:drawWatchtower,burstColor:"#deb38a"},
+    linkGuard:{r:38,hp:2,points:320,pierce:false,team:"hostile",render:drawLinkGuard,burstColor:"#c6a9eb"},
+    rotor:{r:0,hp:1,points:0,pierce:false,required:false,zones:rotorZones,render:drawRotor,burstColor:"#e9bd67"},
+    star:{r:24,hp:1,points:350,pierce:false,render:drawStar,burstColor:"#ffe7a3"},
+    marksman:{r:45,hp:12,points:2500,pierce:false,team:"hostile",render:drawMarksman,burstColor:"#e8a17e"}
+  };
+  class EntitySystem {
+    constructor(){this.items=[];}
+    clear(){this.items.length=0;}
+    spawn(kind,x,y,options={}){
+      const type=entityTypes[kind];
+      if(!type)throw new Error("Unknown entity type: "+kind);
+      const entity={kind,x,y,baseX:x,baseY:y,phase:this.items.length*1.7,age:0,
+        team:"target",required:true,damage:0,dead:false,...type,...options};
+      this.items.push(entity);updateHud();return entity;
+    }
+    remaining(){return this.items.filter(e=>e.required&&!e.dead).length;}
+    update(dt,time){
+      for(const e of this.items)if(!e.dead){
+        const oldX=e.x,oldY=e.y;
+        const moveDt=e.incoming?dt*HOSTILE_SPEED_SCALE*(e.speedScale??1):dt;
+        e.age+=moveDt;e.move?.(e,moveDt,time);
+        if(e.team==="hostile"&&e.damage>0&&hitTime(oldX,oldY,e.x-oldX,e.y-oldY,playerCollider(),e.r)!==Infinity){
+          damagePlayer(e.damage,e);e.dead=true;updateHud();
+          if(state!=="playing")break;
+        }
+        if(!e.dead&&e.despawnLeft&&e.x<-e.r-30){e.dead=true;updateHud();}
+      }
+    }
+    hit(e,projectile,zone="body"){
+      if(e.dead)return;
+      // A custom level may handle a hit itself (e.g. deflection) by returning false.
+      if(activeLevel.onArrowHit(projectile,e,zone)===false)return;
+      e.hp=Math.max(0,e.hp-projectile.damage);
+      if(e.hp===0){
+        e.dead=true;awardPoints(e.points);
+        burst(e.x,e.y,e.burstColor,e.kind==="target"?24:20);
+        if(e.kind==="cage")particles.push({kind:"freed",x:e.x,y:e.y,vx:110,vy:-175,life:1.6,max:1.6,color:"#98ebaf"});
+        if(e.points<0)beep(145,.18,"triangle",.04);
+        else if(e.kind==="balloon")popSound();
+        else{beep(330,.12,"square",.035);beep(520,.12,"triangle",.025);}
+      }
+      if(!e.pierce)projectile.dead=true;
+    }
+    draw(){for(const e of this.items)if(!e.dead)e.render?.(e);}
+  }
+  class ProjectileSystem {
+    constructor(){this.items=[];}
+    clear(){this.items.length=0;}
+    spawn(options){
+      const projectile={kind:"arrow",team:"player",x:0,y:0,vx:0,vy:0,rot:0,
+        gravity:0,windFactor:1,damage:1,r:5,tip:21,dead:false,enchanted:false,bounces:0,hitEntities:new Set(),...options};
+      if(projectile.team==="hostile"){projectile.vx*=HOSTILE_SPEED_SCALE;projectile.vy*=HOSTILE_SPEED_SCALE;}
+      projectile.rot=Math.atan2(projectile.vy,projectile.vx);
+      this.items.push(projectile);return projectile;
+    }
+    hasPlayerShots(){return this.items.some(p=>!p.dead&&p.team==="player");}
+    update(dt){
+      for(const p of this.items){
+        if(p.dead)continue;
+        // A reflection splits this frame at the exact swept impact. Reintegrate
+        // the unused frame time along the reflected trajectory, including gravity.
+        let remaining=dt,iterations=0;
+        while(remaining>1e-6&&!p.dead&&state==="playing"&&iterations++<6){
+          remaining=this.advance(p,remaining);
+        }
+        if(iterations>6)p.dead=true;
+        if(state!=="playing")break;
+      }
+      this.items=this.items.filter(p=>!p.dead);
+    }
+    advance(p,dt){
+      const oldX=p.x+p.tip*Math.cos(p.rot),oldY=p.y+p.tip*Math.sin(p.rot);
+      const vx0=p.vx,vy0=p.vy;
+      const ax=wind*WIND_ACCEL*p.windFactor,ay=p.gravity+windY*CROSSWIND_ACCEL*p.windFactor;
+      p.x+=p.vx*dt+.5*ax*dt*dt;p.y+=p.vy*dt+.5*ay*dt*dt;
+      p.vx+=ax*dt;p.vy+=ay*dt;p.rot=Math.atan2(p.vy,p.vx);
+      const newX=p.x+p.tip*Math.cos(p.rot),newY=p.y+p.tip*Math.sin(p.rot);
+      const dx=newX-oldX,dy=newY-oldY;
+      const groundTime=oldY>=groundY?0:newY>=groundY?(groundY-oldY)/dy:Infinity;
+      if(p.team==="player"){
+        const hits=[];
+        for(const e of entities.items){
+          if(e.dead||p.hitEntities.has(e))continue;
+          let best=null;
+          for(const shape of e.zones?.(e)||[{x:e.x,y:e.y,r:e.r,zone:"body"}]){
+            const time=shape.segment?segmentHitTime(oldX,oldY,dx,dy,shape.segment):hitTime(oldX,oldY,dx,dy,shape,p.r);
+            if(Number.isFinite(time)&&time<groundTime&&(!best||time<best.time))best={e,time,zone:shape.zone,shape};
+          }
+          if(best)hits.push(best);
+        }
+        hits.sort((a,b)=>a.time-b.time);
+        for(const {e,zone,shape,time} of hits){
+          if(shape.reflect){
+            const [x1,y1,x2,y2]=shape.segment,len=Math.hypot(x2-x1,y2-y1);
+            const tx=(x2-x1)/len,ty=(y2-y1)/len;
+            const vx=vx0+ax*dt*time,vy=vy0+ay*dt*time,dot=vx*tx+vy*ty;
+            p.vx=2*dot*tx-vx;p.vy=2*dot*ty-vy;p.rot=Math.atan2(p.vy,p.vx);
+            const hx=oldX+dx*time,hy=oldY+dy*time;
+            p.x=hx+(0.5-p.tip)*Math.cos(p.rot);p.y=hy+(0.5-p.tip)*Math.sin(p.rot);
+            p.bounces++;if(p.bounces>=8)p.dead=true;
+            burst(hx,hy,"#b5e0e5",8);beep(540,.07,"triangle",.04);
+            return dt*(1-time);
+          }
+          p.impactX=oldX+dx*time;p.impactY=oldY+dy*time;
+          p.hitEntities.add(e);entities.hit(e,p,zone);
+          if(p.dead||state!=="playing")break;
+        }
+      }else if(p.team==="hostile"){
+        const time=hitTime(oldX,oldY,dx,dy,playerCollider(),p.r);
+        if(Number.isFinite(time)&&time<groundTime){damagePlayer(p.damage,p);p.dead=true;}
+      }
+      if(p.x>W+39||groundTime!==Infinity||p.y<0||p.x<-39)p.dead=true;
+      return 0;
+    }
+    draw(){for(const p of this.items)if(!p.dead)(p.kind==="arrow"||p.kind==="rival-arrow"?drawArrow:drawHostileShot)(p);}
+  }
+  const entities=new EntitySystem(),projectiles=new ProjectileSystem();
+
+  // All rounds use the same lifecycle; future puzzles and bosses can subclass Level.
+  class Level {
+    constructor(definition){this.definition=definition;this.time=0;}
+    initialize(){}
+    update(dt){this.time+=dt;}
+    onArrowHit(projectile,entity,zone){return true;}
+    afterEntities(){}
+    onPlayerHit(source){}
+    remaining(){return entities.remaining();}
+    isComplete(){return this.remaining()===0;}
+    canShoot(){return !this.isComplete();}
+    isAmmoFailure(){return shotsLeft===0&&!projectiles.hasPlayerShots()&&!this.isComplete();}
+    cleanup(){}
+  }
+  function positionRising(e){
+    const lower=865,upper=80,span=lower-upper;
+    const distance=(lower-e.baseY+e.rise*e.age)%span;
+    e.y=lower-distance;e.x=e.baseX+Math.sin(e.age*.8+e.phase)*e.driftX;
+  }
+  function positionOrbit(e){
+    e.x=e.baseX+Math.sin(e.age*e.frequency+e.phase)*e.ampX;
+    e.y=e.baseY+Math.sin(e.age*e.frequency*1.3+e.phase*1.9)*e.ampY;
+  }
+  function positionPendulum(e){
+    e.angle=e.amplitude*Math.sin(e.age*e.frequency+e.phase);
+    e.x=e.pivotX+e.length*Math.sin(e.angle);
+    e.y=e.pivotY+e.length*Math.cos(e.angle);
+  }
+  function positionPatrol(e){
+    e.x=e.baseX+Math.sin(e.age*e.frequency+e.phase)*e.ampX;
+    e.y=e.baseY+Math.sin(e.age*e.frequency*1.25+e.phase)*e.ampY;
+  }
+  function positionClockwork(e){
+    e.angle=e.phase+e.age*e.frequency;
+    e.x=e.pivotX+e.length*Math.cos(e.angle);
+    e.y=e.pivotY+e.length*Math.sin(e.angle);
+  }
+  function positionVertical(e){
+    e.y=e.baseY+Math.sin(e.age*e.frequency+e.phase)*e.ampY;
+  }
+  const motionTypes={vertical:positionVertical,rising:positionRising,orbit:positionOrbit,pendulum:positionPendulum,patrol:positionPatrol,clockwork:positionClockwork};
+  class RangeLevel extends Level {
+    initialize(){
+      for(const [kind,x,y,options] of this.definition.targets){
+        const move=motionTypes[options?.motion||this.definition.motion]||null;
+        const entity=entities.spawn(kind,x,y,{move,...options});
+        move?.(entity);
+      }
+    }
+  }
+  function moveBeetle(e,dt){
+    e.x-=e.speed*dt;
+    e.y=clamp(e.baseY+Math.sin(e.age*2.7+e.phase)*42,65,groundY-65);
+  }
+  function moveDebris(e,dt){
+    e.x-=e.speed*dt;e.y+=e.vy*dt;e.angle+=e.spin*dt;
+    if(e.y<65){e.y=65;e.vy=Math.abs(e.vy);}
+    if(e.y>groundY-65){e.y=groundY-65;e.vy=-Math.abs(e.vy);}
+  }
+  function moveCavernBat(e,dt){
+    e.x-=e.speed*dt;
+    e.y=clamp(e.baseY+Math.sin(e.age*3.1+e.phase)*78+Math.sin(e.age*6.7+e.phase*2)*37,55,groundY-55);
+  }
+  class WaveLevel extends Level {
+    constructor(definition){super(definition);this.nextSpawn=0;}
+    update(dt){
+      super.update(dt);
+      while(this.nextSpawn<this.definition.waves.length&&this.time>=this.definition.waves[this.nextSpawn][0]){
+        const index=this.nextSpawn++;
+        const [,y,speed,vy]=this.definition.waves[index];
+        const kind=this.definition.hazard;
+        entities.spawn(kind,W+42,y,{speed,vy,spin:index%2===0?2.8:-3.3,angle:index*.8,
+          move:kind==="beetle"?moveBeetle:kind==="cavernBat"?moveCavernBat:moveDebris});
+      }
+    }
+    remaining(){return this.definition.waves.length-this.nextSpawn+entities.remaining();}
+  }
+  function blockArrow(p,e){
+    p.dead=true;burst(p.impactX??e.x,p.impactY??e.y,"#b5c5ce",7);beep(170,.08,"square",.025);
+    return false;
+  }
+  function armorZones(e){
+    return [{x:e.x,y:e.y+e.coreOffset,r:16,zone:"core"},{x:e.x,y:e.y,r:34,zone:"shell"}];
+  }
+  class ArmorLevel extends RangeLevel {
+    onArrowHit(p,e,zone){return zone==="core"||blockArrow(p,e);}
+  }
+  class EnchantLevel extends RangeLevel {
+    onArrowHit(p,e){
+      if(e.kind==="rune"){
+        if(!p.enchanted){p.enchanted=true;burst(e.x,e.y,"#8ef2c1",10);beep(690,.08,"triangle",.04);}
+        return false;
+      }
+      return p.enchanted||blockArrow(p,e);
+    }
+  }
+  function sentinelOpen(e){return (e.age+e.phase)%3.6>=1.35;}
+  class RangedLevel extends RangeLevel {
+    afterEntities(){
+      for(const e of entities.items){
+        if(e.dead||e.nextFire===undefined||this.time<e.nextFire)continue;
+        if(e.kind==="sentinel"&&!sentinelOpen(e))continue;
+        e.nextFire=this.time+(e.kind==="sentinel"?6.2:e.kind==="watchtower"?5.8:5.6);
+        if(e.kind==="watchtower"){e.volley=(e.volley||0)+1;fireBolt(e.x-45,e.y,590,e.volley%2===0?bow.y:null);}
+        else fireBolt(e.x-40,e.y,590);
+        beep(250,.06,"triangle",.022);
+      }
+    }
+    onArrowHit(p,e){return e.kind!=="sentinel"||sentinelOpen(e)||blockArrow(p,e);}
+  }
+  function moveCaravan(e,dt){
+    e.x+=e.speed*dt;e.y=e.baseY+Math.sin(e.age*1.6)*12;
+  }
+  function moveRaider(e,dt){
+    e.x-=e.speed*dt;
+    const target=e.traveller;
+    const close=target&&!target.dead?clamp((430-(e.x-target.x))/360,0,1):0;
+    const goal=target&&!target.dead?target.y+e.offset*(1-close):e.baseY;
+    e.y+=clamp(goal-e.y,-110*dt,110*dt);
+  }
+  class EscortLevel extends Level {
+    constructor(definition){
+      super(definition);this.nextConvoy=0;this.saved=0;this.lost=0;this.raids=[];this.requiredSaved=definition.convoy.length-1;
+    }
+    update(dt){
+      super.update(dt);
+      while(this.nextConvoy<this.definition.convoy.length&&this.time>=this.definition.convoy[this.nextConvoy][0]){
+        const index=this.nextConvoy++;
+        const [at,y]=this.definition.convoy[index];
+        const traveller=entities.spawn("caravan",410,y,{speed:112,move:moveCaravan});
+        // The raiders approach above and below, then converge on their own caravan.
+        this.raids.push({at:at+1.1,traveller,offset:-115},{at:at+3.4,traveller,offset:115});
+      }
+      while(this.raids.length&&this.raids[0].at<=this.time){
+        const {traveller,offset}=this.raids.shift();
+        if(!traveller.dead)entities.spawn("raider",W+32,traveller.baseY+offset,{traveller,offset,speed:210,move:moveRaider});
+      }
+    }
+    loseTraveller(e){
+      if(e.dead)return;
+      e.dead=true;this.lost++;burst(e.x,e.y,"#df946c",22);updateHud();
+      if(this.lost>this.definition.convoy.length-this.requiredSaved)endRun("Caravan lost","At least four travellers must reach safety.");
+    }
+    injureTraveller(e,penalty){
+      if(e.dead)return;
+      e.hp--;if(penalty)awardPoints(-120);
+      burst(e.x,e.y,"#df946c",10);beep(145,.11,"triangle",.035);
+      if(e.hp<=0)this.loseTraveller(e);
+    }
+    onArrowHit(p,e){
+      if(e.kind!=="caravan")return true;
+      this.injureTraveller(e,true);p.dead=true;return false;
+    }
+    afterEntities(){
+      for(const e of entities.items){
+        if(e.dead)continue;
+        if(e.kind==="caravan"&&e.x>W+e.r){
+          e.dead=true;this.saved++;awardPoints(300);beep(780,.15,"triangle",.04);
+        }else if(e.kind==="raider"&&e.traveller&&!e.traveller.dead){
+          const c=e.traveller,r=e.r+c.r;
+          if((e.x-c.x)**2+(e.y-c.y)**2<=r*r){
+            e.dead=true;this.injureTraveller(c,false);
+            if(state!=="playing")break;
+          }
+        }
+      }
+    }
+    remaining(){return this.definition.convoy.length-this.saved-this.lost;}
+    isComplete(){return this.remaining()===0&&this.saved>=this.requiredSaved;}
+  }
+  function shieldZones(e){
+    return [
+      {x:e.x-39,y:e.y+e.shieldOffset-17,r:22,zone:"shield"},
+      {x:e.x-39,y:e.y+e.shieldOffset+17,r:22,zone:"shield"},
+      {x:e.x,y:e.y,r:39,zone:"body"}
+    ];
+  }
+  class ShieldLevel extends RangedLevel {
+    onArrowHit(p,e,zone){return zone!=="shield"||blockArrow(p,e);}
+  }
+  function mirrorZones(e){
+    const dx=Math.cos(e.angle)*e.length/2,dy=Math.sin(e.angle)*e.length/2;
+    return [{segment:[e.x-dx,e.y-dy,e.x+dx,e.y+dy],zone:"mirror",reflect:true}];
+  }
+  class MirrorLevel extends RangeLevel {
+    onArrowHit(p,e){return e.kind!=="mirrorCrystal"||p.bounces>=e.minBounces||blockArrow(p,e);}
+  }
+  function moveColossus(e){
+    e.x=e.baseX+Math.sin(e.age*.55)*45;
+    e.y=e.baseY+Math.sin(e.age*.68)*72;
+  }
+  function colossusZones(e){
+    const shapes=[];
+    if(e.upper>0)shapes.push({x:e.x-74,y:e.y-104,r:40,zone:"upper"});
+    if(e.lower>0)shapes.push({x:e.x-74,y:e.y+104,r:40,zone:"lower"});
+    if(e.upper===0&&e.lower===0)shapes.push({x:e.x-91,y:e.y,r:34,zone:"core"});
+    shapes.push({x:e.x,y:e.y-95,r:66,zone:"shell"},{x:e.x,y:e.y,r:79,zone:"shell"},{x:e.x,y:e.y+95,r:66,zone:"shell"});
+    return shapes;
+  }
+  class ColossusLevel extends Level {
+    initialize(){
+      this.boss=entities.spawn("colossus",1610,460,{upper:COLOSSUS_PLATE_HP,lower:COLOSSUS_PLATE_HP,core:COLOSSUS_CORE_HP,nextFire:3.4,move:moveColossus});
+    }
+    remaining(){return this.boss?this.boss.upper+this.boss.lower+this.boss.core:COLOSSUS_PLATE_HP*2+COLOSSUS_CORE_HP;}
+    afterEntities(){
+      const e=this.boss;
+      if(e.dead||this.time<e.nextFire)return;
+      const exposed=e.upper===0&&e.lower===0;
+      e.nextFire=this.time+(exposed?2.7:4);
+      const x=e.x-125,y=e.y,flight=(x-bow.x)/570,vy=clamp((bow.y-y)/flight,-220,220);
+      for(const offset of exposed?[-80,80]:[0]){
+        projectiles.spawn({kind:"hostile-shot",team:"hostile",x,y:y+offset,vx:-570,vy,tip:0,r:13,windFactor:0});
+      }
+      beep(125,.15,"square",.025);
+    }
+    onArrowHit(p,e,zone){
+      if(zone==="shell"||!["upper","lower","core"].includes(zone)||e[zone]<=0)return blockArrow(p,e);
+      e[zone]--;e.hp=this.remaining();p.dead=true;
+      const y=e.y+(zone==="upper"?-104:zone==="lower"?104:0);
+      burst(e.x-74,y,zone==="core"?"#f2ad65":"#e7c37a",18);
+      beep(zone==="core"?220:390,.12,"square",.025);
+      if(e.hp===0){e.dead=true;awardPoints(e.points);burst(e.x,e.y,"#e7c37a",65);}
+      updateHud();return false;
+    }
+  }
+  function gateOpen(e){return e.age%4.8<3.6;}
+  function gateCenter(e){return e.baseY+Math.sin(e.age*e.frequency+e.phase)*e.ampY;}
+  function gateZones(e){
+    const y=gateCenter(e),x=e.x;
+    if(!gateOpen(e))return [{segment:[x,0,x,groundY],zone:"wall"}];
+    return [{segment:[x,0,x,y-e.gapHalf],zone:"wall"},{segment:[x,y+e.gapHalf,x,groundY],zone:"wall"}];
+  }
+  class GateLevel extends RangeLevel {
+    onArrowHit(p,e){return e.kind!=="gate"||blockArrow(p,e);}
+  }
+  // All late-game hostile shots use the common spawn speed multiplier.
+  function fireBolt(x,y,speed=590,targetY=null,offset=0,r=10){
+    const vy=targetY===null?0:clamp((targetY-y)*speed/Math.max(100,x-bow.x),-280,280);
+    return projectiles.spawn({kind:"hostile-shot",team:"hostile",x,y:y+offset,vx:-speed,vy,tip:0,r,windFactor:0});
+  }
+  function heraldRecovering(e){return e.age%6.4>=3.0;}
+  function moveHerald(e){
+    e.x=e.baseX+Math.sin(e.age*.62)*80;
+    e.y=e.baseY+Math.sin(e.age*.83)*145;
+  }
+  class HeraldLevel extends RangeLevel {
+    initialize(){this.boss=entities.spawn("herald",1590,460,{nextFire:1.1,move:moveHerald});}
+    remaining(){return this.boss?.hp??10;}
+    afterEntities(){
+      const e=this.boss;if(e.dead||heraldRecovering(e)||this.time<e.nextFire)return;
+      e.nextFire=this.time+.95;
+      const speed=e.hp<=5?690:610;
+      for(const dy of(e.hp<=5?[-100,0,100]:[-65,65]))fireBolt(e.x-72,e.y,speed,bow.y,dy,13);
+      beep(145,.12,"triangle",.04);
+    }
+    onArrowHit(p,e){return heraldRecovering(e)||blockArrow(p,e);}
+  }
+  function linkedProtected(e){
+    return entities.items.some(o=>o!==e&&!o.dead&&o.kind==="linkGuard"&&o.pair===e.pair)
+      && ((Math.floor((e.age+e.pair*.75)/2.8)+e.role)%2===1);
+  }
+  class LinkedLevel extends RangedLevel {
+    onArrowHit(p,e){return !linkedProtected(e)||blockArrow(p,e);}
+  }
+  function rotorZones(e){
+    const th=e.phase+e.age*e.frequency,dx=Math.cos(th)*e.length/2,dy=Math.sin(th)*e.length/2;
+    return [{segment:[e.x-dx,e.y-dy,e.x+dx,e.y+dy],zone:"arm"},{x:e.x,y:e.y,r:21,zone:"hub"}];
+  }
+  class ObservatoryLevel extends RangeLevel {
+    onArrowHit(p,e){return e.kind!=="rotor"||blockArrow(p,e);}
+  }
+  function moveMarksman(e,dt){
+    // Seek the player's altitude, but dodge the first arrow approaching the rival.
+    const threat=projectiles.items.find(p=>!p.dead&&p.team==="player"&&p.vx>0&&e.x-p.x>0&&e.x-p.x<480&&Math.abs(p.y-e.y)<115);
+    if(threat&&e.age>=e.nextDodge){
+      e.dodgeUntil=e.age+.50;e.nextDodge=e.age+1.6;
+      e.dodgeY=clamp(e.y+(e.y<groundY/2?130:-130),90,groundY-90);
+    }
+    const goal=e.age<e.dodgeUntil?e.dodgeY:clamp(bow.y+Math.sin(e.age*.9)*125,115,groundY-115);
+    e.y+=clamp(goal-e.y,-100*dt,100*dt);
+    e.x=e.baseX+Math.sin(e.age*.65)*62;
+  }
+  class MarksmanLevel extends RangeLevel {
+    initialize(){
+      this.boss=entities.spawn("marksman",1620,460,{nextFire:3.1,aimY:460,dodgeUntil:0,nextDodge:0,move:moveMarksman});this.prevY=bow.y;this.velocity=0;
+    }
+    update(dt){
+      super.update(dt);
+      this.velocity=this.velocity*.90+clamp((bow.y-this.prevY)/Math.max(dt,.001),-350,350)*.10;this.prevY=bow.y;
+    }
+    remaining(){return this.boss?.hp??12;}
+    afterEntities(){
+      const e=this.boss;if(e.dead)return;
+      const wait=e.nextFire-this.time;
+      if(wait>.48)e.aimY=clamp(bow.y+this.velocity*.4,70,groundY-70);
+      if(wait>0)return;
+      const fast=e.hp<=6;
+      for(const dy of(fast?[-65,65]:[0])){
+        const p=fireBolt(e.x-50,e.y,fast?760:680,e.aimY,dy,7);p.kind="rival-arrow";p.tip=21;
+      }
+      e.nextFire=this.time+(fast?2.45:3.25);beep(190,.10,"sawtooth",.035);
+    }
+  }
+  const levelControllers={range:RangeLevel,wave:WaveLevel,armor:ArmorLevel,enchant:EnchantLevel,ranged:RangedLevel,escort:EscortLevel,
+    shield:ShieldLevel,mirror:MirrorLevel,colossus:ColossusLevel,gate:GateLevel,herald:HeraldLevel,linked:LinkedLevel,observatory:ObservatoryLevel,marksman:MarksmanLevel};
+
+  // The range is side-on, so crosswind has an up/down component as well
+  // as a headwind or tailwind. It changes smoothly between random gusts.
+  function randomGust(){
+    const angle=rand(0,Math.PI*2),strength=rand(.3,.95);
+    return {x:Math.cos(angle)*strength,y:Math.sin(angle)*strength};
+  }
+  function resetWind(){
+    baseWind=levelData[campaign.index].wind||0;
+    gustTime=0;gustDuration=rand(2.5,5);
+    gustFrom=crosswind?randomGust():{x:0,y:0};
+    gustTo=crosswind?randomGust():{x:0,y:0};
+    wind=baseWind+gustFrom.x;windY=gustFrom.y;
+  }
+  function updateWind(dt){
+    if(!crosswind)return;
+    gustTime+=dt;
+    while(gustTime>=gustDuration){
+      gustTime-=gustDuration;gustFrom=gustTo;gustTo=randomGust();gustDuration=rand(2.5,5);
+    }
+    const t=clamp(gustTime/gustDuration,0,1),blend=t*t*(3-2*t);
+    wind=baseWind+gustFrom.x+(gustTo.x-gustFrom.x)*blend;
+    windY=gustFrom.y+(gustTo.y-gustFrom.y)*blend;
+  }
+
+  // Versioned offline saves. Checkpoints describe a fresh level, not a live game.
+  const MAX_PROFILES=10,PROFILE_STORAGE_KEY="bow-and-arrow.players.v1",MAX_IMPORT_BYTES=262144;
+  const profileKey=name=>name.normalize("NFKC").trim().toLowerCase();
+  const validName=name=>typeof name==="string"&&name.trim().length>0&&name.trim().length<=32&&!/[\x00-\x1f\x7f]/.test(name);
+  const numberIn=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+  class ProfileStore {
+    constructor(){this.players=[];this.warning="";}
+    static decode(text){
+      let data;try{data=JSON.parse(text);}catch(e){throw new Error("Invalid JSON file.");}
+      if(!data||data.version!==1||!Array.isArray(data.players)||data.players.length>MAX_PROFILES)
+        throw new Error("Expected a version 1 players.json file with up to 10 profiles.");
+      const keys=new Set();
+      return data.players.map(p=>{
+        const c=p?.checkpoint,s=c?.settings;
+        if(!validName(p?.name)||keys.has(profileKey(p.name))||!c||
+          !numberIn(c.level,1,levelData.length)||!numberIn(c.score,0,Number.MAX_SAFE_INTEGER)||
+          !numberIn(c.health,1,MAX_HEALTH)||!numberIn(c.rewardMilestone,Math.floor(c.score/HEALTH_REWARD_POINTS),Number.MAX_SAFE_INTEGER)||
+          !s||!["easy","ballistic","crosswind"].every(k=>typeof s[k]==="boolean")||
+          !numberIn(p.highScore,c.score,Number.MAX_SAFE_INTEGER)||!numberIn(p.highestLevel,c.level,levelData.length)||
+          typeof p.completed!=="boolean"||(p.completed&&c.level!==levelData.length)||!numberIn(p.lastPlayed,0,Number.MAX_SAFE_INTEGER))
+          throw new Error("Invalid or duplicate player profile. No profiles were changed.");
+        keys.add(profileKey(p.name));
+        return {name:p.name.trim(),checkpoint:{level:c.level,score:c.score,health:c.health,rewardMilestone:c.rewardMilestone,
+          settings:{easy:s.easy,ballistic:s.ballistic,crosswind:s.crosswind}},highScore:p.highScore,
+          highestLevel:p.highestLevel,completed:p.completed,lastPlayed:p.lastPlayed};
+      });
+    }
+    load(){
+      try{const raw=globalThis.localStorage.getItem(PROFILE_STORAGE_KEY);if(raw)this.players=ProfileStore.decode(raw);}
+      catch(e){this.warning="Browser saves could not be loaded. Import a backup or export your profiles manually.";}
+    }
+    serialize(){return JSON.stringify({version:1,players:this.players},null,2);}
+    save(){
+      try{globalThis.localStorage.setItem(PROFILE_STORAGE_KEY,this.serialize());this.warning="";}
+      catch(e){this.warning="Browser storage unavailable. Export players.json to keep your progress.";}
+      updateSaveWarning();
+    }
+    find(key){return this.players.find(p=>profileKey(p.name)===key);}
+    create(name){
+      name=String(name??"").trim();
+      if(!validName(name))throw new Error("Enter a name of 1–32 characters.");
+      if(this.find(profileKey(name)))throw new Error("That name already exists. Select its profile instead.");
+      if(this.players.length===MAX_PROFILES){
+        const oldest=this.players.reduce((a,b)=>a.lastPlayed<=b.lastPlayed?a:b);
+        if(!window.confirm(tr(message("Replace {0} and erase their saved progress and personal record?",oldest.name))))return null;
+        this.players=this.players.filter(p=>p!==oldest);
+      }
+      const p={name,checkpoint:{level:1,score:0,health:START_HEALTH,rewardMilestone:0,settings:currentSettings()},
+        highScore:0,highestLevel:1,completed:false,lastPlayed:Date.now()};
+      this.players.push(p);this.save();return p;
+    }
+    import(text){
+      const incoming=ProfileStore.decode(text);
+      const merged=new Map(this.players.map(p=>[profileKey(p.name),p]));
+      for(const p of incoming){
+        const key=profileKey(p.name),old=merged.get(key);
+        if(!old){merged.set(key,p);continue;}
+        const newest=p.lastPlayed>old.lastPlayed?p:old;
+        merged.set(key,{...newest,highScore:Math.max(p.highScore,old.highScore),highestLevel:Math.max(p.highestLevel,old.highestLevel)});
+      }
+      const ordered=[...merged.values()].sort((a,b)=>b.lastPlayed-a.lastPlayed);
+      if(ordered.length>MAX_PROFILES){
+        const removed=ordered.slice(MAX_PROFILES).map(p=>p.name).join(", ");
+        if(!window.confirm(tr(message("The profile limit is 10. Importing will remove: {0}. Continue?",removed))))return false;
+      }
+      this.players=ordered.slice(0,MAX_PROFILES);this.save();return true;
+    }
+  }
+  const profiles=new ProfileStore();
+  function currentSettings(){return {easy:easyMode,ballistic,crosswind};}
+  function applySettings(settings){
+    ({easy:easyMode,ballistic,crosswind}=settings);
+    ui.trajectory.textContent=tr(message("Trajectory: {0}",message(ballistic?"Ballistic":"Straight")));
+    ui.trajectory.setAttribute("aria-pressed",String(ballistic));
+    ui.windToggle.textContent=tr(message("Crosswind: {0}",message(crosswind?"On":"Off")));
+    ui.windToggle.setAttribute("aria-pressed",String(crosswind));
+    updateEasyModeUI();updateDrawUI();
+  }
+  function activeProfile(){return campaign.mode==="campaign"&&campaign.profileId!==null?profiles.find(campaign.profileId):null;}
+  function saveCheckpoint(level,completed=false){
+    const p=activeProfile();if(!p)return;
+    p.checkpoint={level,score:campaign.score,health:Math.max(1,campaign.health),rewardMilestone:campaign.rewardMilestone,settings:currentSettings()};
+    p.highScore=Math.max(p.highScore,campaign.score);p.highestLevel=Math.max(p.highestLevel,level);
+    p.completed=completed;p.lastPlayed=Date.now();profiles.save();
+  }
+  function saveHighScore(){
+    const p=activeProfile();if(!p||campaign.score<=p.highScore)return;
+    p.highScore=campaign.score;p.lastPlayed=Date.now();profiles.save();
+  }
+  function saveSettings(){
+    const p=activeProfile();if(!p||devOpen||!["playing","between"].includes(state))return;
+    p.checkpoint.settings=currentSettings();profiles.save();
+  }
+  function updateSaveWarning(){
+    $("saveWarning").textContent=tr(profiles.warning);
+    $("saveWarning").classList.toggle("hidden",!profiles.warning);
+  }
+  function launchProfile(p,restart=false){
+    if(!p||(!restart&&p.completed))return;
+    campaign.mode="campaign";campaign.profileId=profileKey(p.name);campaign.testStart=0;
+    const c=p.checkpoint;applySettings(c.settings);
+    campaign.score=restart?0:c.score;campaign.health=restart?START_HEALTH:c.health;
+    campaign.rewardMilestone=restart?0:c.rewardMilestone;
+    closeDeveloper();const level=restart?1:c.level;
+    loadLevel(level-1);saveCheckpoint(level);lastTime=performance.now();
+  }
+  function selectedProfile(){return profiles.find($("profileSelect").value);}
+  function profileMessage(value=""){profileStatusMessage=value;$("profileStatus").textContent=tr(value);}
+  function syncProfilePicker(){
+    const p=selectedProfile();
+    $("profileNameRow").classList.toggle("hidden",!!p);
+    $("profileDetails").classList.toggle("hidden",!p);
+    $("profileDetails").textContent=p?tr(message("Level: {0} / {1}{2}\nScore: {3}    Best: {4}\nFurthest level: {5}",p.checkpoint.level,levelData.length,message(p.completed?" · Completed":""),p.checkpoint.score,p.highScore,p.highestLevel)):"";
+    ui.action.textContent=tr(p?"Continue campaign":"Start campaign");
+    ui.action.disabled=pwaApplying||!!p?.completed;
+    ui.secondary.textContent=tr("Restart campaign");ui.secondary.classList.toggle("hidden",!p);
+    $("profileExport").disabled=profiles.players.length===0;
+  }
+  function refreshProfilePicker(preferred=null){
+    const select=$("profileSelect");select.innerHTML="";
+    const sorted=[...profiles.players].sort((a,b)=>b.lastPlayed-a.lastPlayed);
+    for(const p of sorted){
+      const o=document.createElement("option");o.value=profileKey(p.name);o.textContent=p.name+" — "+tr(p.completed?"Completed":message("Level {0}",p.checkpoint.level));select.appendChild(o);
+    }
+    const add=document.createElement("option");add.value="";add.textContent=tr("+ New player");select.appendChild(add);
+    select.value=preferred!==null&&(preferred===""||profiles.find(preferred))?preferred:sorted.length?profileKey(sorted[0].name):"";
+    syncProfilePicker();
+  }
+  function showProfiles(preferred=null){
+    cancelDraw();nocked=false;helpOpen=false;previousOverlay=null;closeDeveloper();
+    campaign.profileId=null;campaign.mode="campaign";campaign.score=0;campaign.rewardMilestone=0;campaign.health=START_HEALTH;
+    loadLevel(0);state="title";
+    $("profileName").value="";
+    setOverlay(true,"Bow & Arrow","Select a player","Continue from a saved level, or begin a new campaign.","Start campaign");
+    profileMessage("");refreshProfilePicker(preferred);updateSaveWarning();
+    updateHud();
+  }
+  function startSelectedProfile(){
+    if(state!=="title"||helpOpen||devOpen||pwaApplying)return;
+    const p=selectedProfile();
+    if(p){launchProfile(p);return;}
+    try{const created=profiles.create($("profileName").value);if(created)launchProfile(created);}
+    catch(e){profileMessage(e.message);}
+  }
+  function requestRestartProfile(p){
+    if(!p)return;
+    if(window.confirm(tr(message("Restart {0}'s campaign from level 1? Their high score and furthest level will be kept.",p.name))))launchProfile(p,true);
+  }
+  function exportProfiles(){
+    if(!profiles.players.length)return;
+    try{
+      const url=URL.createObjectURL(new Blob([profiles.serialize()],{type:"application/json"}));
+      const link=document.createElement("a");link.href=url;link.download="players.json";document.body.appendChild(link);
+      link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      profileMessage("Exported players.json.");
+    }catch(e){profileMessage("Could not export profiles. Try another browser.");}
+  }
+  async function importProfiles(file){
+    if(!file)return;
+    try{
+      if(file.size>MAX_IMPORT_BYTES)throw new Error("The save file is too large.");
+      const text=await file.text();
+      if(state!=="title"||helpOpen||devOpen)return;
+      if(profiles.import(text)){refreshProfilePicker();profileMessage("Profiles imported. Personal records preserved.");}
+    }catch(e){profileMessage(message("Import failed: {0}",message(Object.hasOwn(ROMANIAN,e.message)?e.message:"The file could not be read.")));}
+  }
+
+  function audioCtx() { if (!audio) { try { audio=new (window.AudioContext||window.webkitAudioContext)(); } catch(e) {} } return audio; }
+  function beep(freq=440,duration=.08,type="sine",volume=.035) {
+    if(!soundOn) return; const a=audioCtx(); if(!a) return;
+    if(a.state==="suspended")a.resume?.().catch(()=>{});
+    const o=a.createOscillator(), g=a.createGain(); o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(volume,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+duration);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+duration);
+  }
+  function popSound(){beep(680,.07,"triangle",.05);setTimeout(()=>beep(920,.09,"sine",.025),45);}
+  function levelArrowAllowance(){
+    const base=levelData[campaign.index].arrows;
+    return easyMode?Math.round(base*EASY_AMMO_MULTIPLIER):base;
+  }
+  function canToggleEasyMode(){
+    return !firedThisLevel&&!helpOpen&&!devOpen&&(state==="title"||state==="playing");
+  }
+  function updateEasyModeUI(){
+    const enabled=canToggleEasyMode();
+    ui.easyToggle.disabled=!enabled;
+    ui.easyToggle.textContent=tr(message("Easy Mode: {0}",message(easyMode?"On":"Off")));
+    ui.easyToggle.setAttribute("aria-pressed",String(easyMode));
+    updateTouchUI();
+    ui.easyToggle.title=tr(firedThisLevel?"Locked until the next level.":enabled?"30% more arrows. May be changed before the first shot of each level.":"Available at the start of a level.");
+  }
+  function setOverlay(show,eyebrow,title,text,action,secondary=false,secondaryLabel="Players / saves") {
+    overlayModel={show,eyebrow,title,text,action,secondary,secondaryLabel};renderOverlay();
+  }
+  function renderOverlay(){
+    const {show,eyebrow,title,text,action,secondary,secondaryLabel}=overlayModel;
+    updateEasyModeUI();
+    ui.overlay.classList.toggle("hidden",!show);
+    $("profilePanel").classList.toggle("hidden",!show||state!=="title"||helpOpen);
+    ui.action.disabled=pwaApplying;
+    updatePwaUI();
+    if(!show)return;
+    ui.eyebrow.textContent=tr(eyebrow);ui.title.textContent=tr(title);ui.text.textContent=tr(text);ui.action.textContent=tr(action);
+    ui.secondary.textContent=tr(secondaryLabel);ui.secondary.classList.toggle("hidden",!secondary);
+  }
+  function updateHud(){
+    ui.level.textContent=(campaign.mode==="test"?tr("Test · "):"")+(campaign.index+1)+" / "+levelData.length+" · "+tr(levelData[campaign.index].name);
+    const p=activeProfile();
+    ui.score.textContent=String(campaign.score).padStart(5,"0");
+    ui.score.title=p?tr(message("{0} · Best: {1}",p.name,p.highScore)):"";
+    ui.arrows.textContent=shotsLeft;
+    ui.objectiveLabel.textContent=tr(levelData[campaign.index].objective||"Targets");
+    ui.targets.textContent=activeLevel?.remaining()??0;
+    ui.health.textContent=`${campaign.health} / ${MAX_HEALTH}`;
+    ui.health.classList.toggle("critical",campaign.health<=1);
+  }
+  function drawStrength(){return clamp(heldTime/FULL_DRAW,0,1);}
+  function drawPose(){
+    if(heldPointer===null)return {hand:4,rear:-1,pull:0,bend:0,shake:0,tip:19};
+    if(!ballistic)return {hand:5,rear:-4,pull:-2,bend:0,shake:0,tip:11};
+    const stage=Math.min(3,Math.floor(drawStrength()*4));
+    const rear=[-1,-4,-7,-10][stage];
+    const fatigue=clamp((heldTime-SHAKE_AFTER)/(AUTO_RELEASE-SHAKE_AFTER),0,1);
+    const shake=heldPointer!==null&&fatigue>0?Math.round(Math.sin(heldTime*43)*(1+fatigue)):0;
+    return {hand:[4,5,5,6][stage],rear,pull:rear,bend:[0,1,2,3][stage],shake,tip:rear+20};
+  }
+  function updateDrawUI(){
+    const percent=heldPointer!==null&&ballistic?Math.round(drawStrength()*100):0;
+    const fatigue=heldPointer!==null&&ballistic&&heldTime>=SHAKE_AFTER;
+    ui.drawStatus.classList.toggle("hidden",!ballistic);
+    ui.drawStatus.classList.toggle("fatigue",fatigue);
+    ui.drawFill.style.width=percent+"%";
+    ui.drawTrack.setAttribute("aria-valuenow",String(percent));
+    updateTouchUI();
+    ui.drawLabel.textContent=tr(fatigue?"Shaking!":percent===100?"Full draw":message("Draw {0}%",percent));
+  }
+  function cancelDraw(){
+    const id=heldPointer,surface=heldSurface;
+    heldPointer=null;heldSurface=null;heldTime=0;heldStarted=0;
+    if(id!==null&&id>=0&&surface?.hasPointerCapture?.(id))surface.releasePointerCapture(id);
+    updateDrawUI();
+  }
+  function updateTouchUI(){
+    if(!touchMode)return;
+    const drawing=heldPointer!==null;
+    const action=drawing?"drawing":nocked?"ready":"nock";
+    touchFire.setAttribute("data-action",action);
+    const label=drawing?"Release":nocked?ballistic?"Draw":"Shoot":"Nock";
+    $("touchFireLabel").textContent=tr(label);
+    touchFire.setAttribute("aria-label",tr(drawing?"Lift your finger to fire":nocked?ballistic?"Hold to draw, then release":"Press and release to shoot":"Nock arrow"));
+    touchFire.disabled=!canNock();
+    $("settingsToggle").textContent=tr(settingsOpen?"Close settings":"Settings");
+    $("settingsToggle").setAttribute("aria-expanded",String(settingsOpen));
+    $("settingsToggle").disabled=devOpen;
+  }
+  function releaseAim(){
+    const id=aimPointer;aimPointer=null;pointer.inside=false;
+    if(id!==null&&canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id);
+  }
+  function releaseTouchButton(){
+    const id=touchButtonPointer;touchButtonPointer=null;
+    if(id!==null&&touchFire.hasPointerCapture?.(id))touchFire.releasePointerCapture(id);
+  }
+  function cancelTouchInput(){cancelDraw();releaseAim();releaseTouchButton();}
+  function setSettings(open){
+    if(open){cancelTouchInput();}
+    settingsOpen=open;
+    document.documentElement?.classList.toggle("settings-open",open);
+    $("settingsShade").classList.toggle("hidden",!open||state!=="playing"||helpOpen||devOpen||paused);
+    lastTime=performance.now();updateTouchUI();
+  }
+  function setPaused(value){
+    paused=value;
+    if(value){setSettings(false);cancelTouchInput();}
+    $("touchPauseOverlay").classList.toggle("hidden",!value);
+    lastTime=performance.now();updateTouchUI();
+  }
+  function beginDraw(e,surface){
+    if(heldPointer!==null||!canShoot())return false;
+    heldPointer=e.pointerId;heldSurface=surface;heldTime=0;heldStarted=performance.now();
+    surface.setPointerCapture?.(e.pointerId);updateDrawUI();return true;
+  }
+  function playerCollider(){return {x:bow.x-25,y:bow.y+12,r:28};}
+  function awardPoints(points){
+    campaign.score=Math.max(0,campaign.score+points);
+    const milestone=Math.floor(campaign.score/HEALTH_REWARD_POINTS);
+    if(milestone>campaign.rewardMilestone){
+      campaign.health=Math.min(MAX_HEALTH,campaign.health+milestone-campaign.rewardMilestone);
+      campaign.rewardMilestone=milestone;
+    }
+    saveHighScore();updateHud();
+  }
+  function damagePlayer(amount=1,source=null){
+    if(state!=="playing"||helpOpen||devOpen||paused||settingsOpen||bow.invulnerable>0||amount<=0)return false;
+    campaign.health=Math.max(0,campaign.health-amount);
+    bow.invulnerable=HIT_COOLDOWN;
+    burst(bow.x-25,bow.y+12,"#df6264",16);beep(115,.18,"triangle",.05);
+    activeLevel.onPlayerHit(source);updateHud();
+    if(campaign.health===0)endRun("Out of health","You have no health left.");
+    return true;
+  }
+  function loadLevel(index){
+    if(!Number.isInteger(index)||index<0||index>=levelData.length)return false;
+    cancelTouchInput();setPaused(false);setSettings(false);
+    activeLevel?.cleanup();entities.clear();projectiles.clear();particles=[];
+    campaign.index=index;
+    const data=levelData[index];firedThisLevel=false;shotsLeft=levelArrowAllowance();elapsed=0;resetWind();
+    bow.y=clamp(pointer.y,bowMinY,bowMaxY);bow.invulnerable=0;
+    state="playing";helpOpen=false;previousOverlay=null;nocked=false;cancelDraw();
+    const Controller=levelControllers[data.controller||"range"];
+    activeLevel=new Controller(data);activeLevel.initialize();
+    updateHud();setOverlay(false);return true;
+  }
+  function startGame(index=0,test=false){
+    if(test&&(!Number.isInteger(index)||index<0||index>=levelData.length))return;
+    campaign.mode=test?"test":"campaign";campaign.testStart=test?index:0;campaign.profileId=null;
+    campaign.score=0;campaign.rewardMilestone=0;campaign.health=START_HEALTH;
+    closeDeveloper();loadLevel(test?index:0);lastTime=performance.now();
+  }
+  function restartRun(){
+    if(devOpen||helpOpen||pwaApplying)return;
+    setSettings(false);setPaused(false);
+    if(campaign.mode==="test"){startGame(campaign.testStart,true);return;}
+    const p=activeProfile();if(p){requestRestartProfile(p);return;}
+    showProfiles();
+  }
+  function finishLevel(){
+    nocked=false;cancelTouchInput();setSettings(false);setPaused(false);state="between";
+    const final=campaign.index===levelData.length-1||campaign.mode==="test";
+    if(activeProfile())saveCheckpoint(final?levelData.length:campaign.index+2,final);
+    const cleared=message("You cleared {0}. Score: {1}.",message(levelData[campaign.index].name),campaign.score);
+    const next=final?"":message("Next: {0}. {1}",message(levelData[campaign.index+1].name),message(levelData[campaign.index+1].brief));
+    setOverlay(true,"Round cleared",final?"The final shot":"Nicely done!",message("{0} {1}",cleared,next),final?"Finish":"Next level");
+  }
+  function endRun(title,reason){
+    nocked=false;cancelTouchInput();setSettings(false);setPaused(false);state="lost";
+    setOverlay(true,"Run over",title,message("{0} You reached level {1} with {2} points.",message(reason),campaign.index+1,campaign.score),
+      campaign.mode==="test"?"Retry test":"Retry level",campaign.mode!=="test"&&!!activeProfile());
+  }
+  function nextLevel(){
+    if(campaign.index===levelData.length-1||campaign.mode==="test"){
+      state="won";
+      setOverlay(true,campaign.mode==="test"?"Test complete":"Campaign complete",campaign.mode==="test"?"Round cleared":"Master of the bow",
+        campaign.mode==="test"?message("Test finished with {0} points.",campaign.score):message("You cleared all {0} levels and scored {1} points.",levelData.length,campaign.score),campaign.mode==="test"?"Play again":"Players / saves");
+    }else loadLevel(campaign.index+1);
+  }
+  function canNock(){return state==="playing"&&!helpOpen&&!devOpen&&!paused&&!settingsOpen&&shotsLeft>0&&!!activeLevel?.canShoot();}
+  function nockArrow(){
+    if(!canNock()||nocked||heldPointer!==null)return;
+    nocked=true;beep(420,.055,"triangle",.024);updateDrawUI();
+  }
+  function canShoot(){return nocked&&canNock();}
+  function shoot(){
+    if(!canShoot())return;
+    const strength=ballistic?drawStrength():1;
+    const power=ballistic?MIN_SPEED+(MAX_SPEED-MIN_SPEED)*strength:STRAIGHT_SPEED;
+    const pose=drawPose();
+    const x=ballistic?bow.x+pose.tip*3-21:bow.x+35;
+    projectiles.spawn({x,y:bow.y+pose.shake*3,vx:power,gravity:ballistic?BALLISTIC_GRAVITY:0});
+    nocked=false;shotsLeft--;firedThisLevel=true;updateEasyModeUI();beep(210,.08,"sawtooth",.018);updateHud();
+  }
+  function releaseShot(){
+    if(heldPointer===null)return;
+    if(ballistic)heldTime=Math.max(heldTime,(performance.now()-heldStarted)/1000);
+    shoot();cancelDraw();
+  }
+  function canvasPoint(e){
+    const r=canvas.getBoundingClientRect();
+    return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};
+  }
+  function trackPointer(e){
+    const p=canvasPoint(e);
+    pointer={...p,inside:p.x>=0&&p.x<=W&&p.y>=0&&p.y<=H};
+    if(state==="playing"&&!helpOpen&&!devOpen&&!paused&&!settingsOpen)bow.y=clamp(pointer.y,bowMinY,bowMaxY);
+  }
+  canvas.addEventListener("pointermove",e=>{
+    if(e.pointerType==="touch"){
+      if(e.pointerId===aimPointer)trackPointer(e);
+      return;
+    }
+    if(aimPointer!==null||(heldPointer!==null&&e.pointerId!==heldPointer))return;
+    trackPointer(e);
+  });
+  canvas.addEventListener("pointerleave",()=>{if(aimPointer===null)pointer.inside=false;});
+  canvas.addEventListener("contextmenu",e=>e.preventDefault());
+  canvas.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="touch"){
+      e.preventDefault();
+      if(aimPointer!==null||state!=="playing"||helpOpen||devOpen||paused||settingsOpen)return;
+      aimPointer=e.pointerId;trackPointer(e);canvas.setPointerCapture?.(e.pointerId);return;
+    }
+    if(e.button===2){nockArrow();return;}
+    if(e.button!==0||heldPointer!==null||!canShoot())return;
+    trackPointer(e);beginDraw(e,canvas);
+  });
+  canvas.addEventListener("pointerup",e=>{
+    if(e.pointerType==="touch"){
+      if(e.pointerId===aimPointer){trackPointer(e);releaseAim();}
+      return;
+    }
+    if(heldSurface!==canvas||heldPointer===null||e.pointerId!==heldPointer||e.button!==0)return;
+    trackPointer(e);releaseShot();
+  });
+  canvas.addEventListener("mouseup",e=>{
+    if(e.button===0&&heldPointer!==null&&heldSurface===canvas){trackPointer(e);releaseShot();}
+  });
+  for(const name of ["pointercancel","lostpointercapture"]){
+    canvas.addEventListener(name,e=>{
+      if(e.pointerId===aimPointer)releaseAim();
+      if(heldSurface===canvas&&heldPointer!==null&&e.pointerId===heldPointer)cancelDraw();
+    });
+  }
+  touchFire.addEventListener("contextmenu",e=>e.preventDefault());
+  touchFire.addEventListener("pointerdown",e=>{
+    if(e.button!==0||touchButtonPointer!==null||heldPointer!==null||!canNock())return;
+    e.preventDefault();
+    touchButtonPointer=e.pointerId;
+    touchFire.setPointerCapture?.(e.pointerId);
+    if(!nocked)nockArrow();else beginDraw(e,touchFire);
+  });
+  touchFire.addEventListener("pointerup",e=>{
+    if(e.pointerId!==touchButtonPointer)return;
+    e.preventDefault();
+    if(heldSurface===touchFire&&heldPointer===e.pointerId)releaseShot();
+    releaseTouchButton();
+  });
+  for(const name of ["pointercancel","lostpointercapture"]){
+    touchFire.addEventListener(name,e=>{
+      if(heldSurface===touchFire&&heldPointer===e.pointerId)cancelDraw();
+      if(touchButtonPointer===e.pointerId)releaseTouchButton();
+    });
+  }
+  touchFire.addEventListener("keydown",e=>{
+    if((e.key!==" "&&e.key!=="Enter")||e.repeat||touchButtonPointer!==null||heldPointer!==null||!canNock())return;
+    e.preventDefault();
+    if(!nocked)nockArrow();
+    else{heldPointer=-1;heldSurface=touchFire;heldTime=0;heldStarted=performance.now();updateDrawUI();}
+  });
+  touchFire.addEventListener("keyup",e=>{
+    if(e.key!==" "&&e.key!=="Enter")return;
+    e.preventDefault();if(heldPointer===-1&&heldSurface===touchFire)releaseShot();
+  });
+  $("settingsToggle").addEventListener("click",()=>{if(!devOpen)setSettings(!settingsOpen);});
+  $("settingsShade").addEventListener("click",()=>setSettings(false));
+  $("touchResume").addEventListener("click",()=>setPaused(false));
+  $("touchDevBtn").addEventListener("click",()=>{setSettings(false);setPaused(false);openDeveloper();});
+  function backgroundPause(){
+    if(touchMode){
+      cancelTouchInput();
+      if(state==="playing"&&!helpOpen&&!devOpen)setPaused(true);
+    }else cancelDraw();
+  }
+  window.addEventListener("blur",()=>{if(touchMode&&!settingsOpen)backgroundPause();else if(touchMode)cancelTouchInput();else cancelDraw();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)backgroundPause();else lastTime=performance.now();});
+  window.addEventListener("pagehide",backgroundPause);
+  window.screen?.orientation?.addEventListener?.("change",()=>{if(touchMode)cancelTouchInput();});
+  ui.trajectory.addEventListener("click",()=>{
+    if(devOpen)return;
+    cancelDraw();ballistic=!ballistic;
+    ui.trajectory.textContent=tr(message("Trajectory: {0}",message(ballistic?"Ballistic":"Straight")));
+    ui.trajectory.setAttribute("aria-pressed",String(ballistic));
+    updateDrawUI();saveSettings();
+  });
+  ui.windToggle.addEventListener("click",()=>{
+    if(devOpen)return;
+    crosswind=!crosswind;
+    ui.windToggle.textContent=tr(message("Crosswind: {0}",message(crosswind?"On":"Off")));
+    ui.windToggle.setAttribute("aria-pressed",String(crosswind));
+    resetWind();saveSettings();
+  });
+  ui.easyToggle.addEventListener("click",()=>{
+    if(!canToggleEasyMode())return;
+    easyMode=!easyMode;
+    // Recompute from the level's base allowance, never add repeatedly.
+    shotsLeft=levelArrowAllowance();
+    updateHud();updateEasyModeUI();saveSettings();
+  });
+  $("restartBtn").addEventListener("click",restartRun);
+  function closeDeveloper(){
+    devOpen=false;ui.devOverlay.classList.toggle("hidden",true);updateEasyModeUI();updatePwaUI();
+  }
+  function openDeveloper(){
+    if(pwaApplying)return;
+    setSettings(false);setPaused(false);cancelTouchInput();devOpen=true;updateEasyModeUI();ui.devLevel.value=String(campaign.index);
+    ui.devOverlay.classList.toggle("hidden",false);
+    updateDeveloperBrief();
+    $("devHazard").disabled=state!=="playing"||campaign.mode!=="test"||helpOpen;
+    ui.devLevel.focus?.();
+  }
+  for(const [index,data] of levelData.entries()){
+    const option=document.createElement("option");option.value=String(index);
+    option.textContent=(index+1)+" · "+tr(data.name);ui.devLevel.appendChild(option);
+  }
+  function updateDeveloperBrief(){
+    $("devBrief").textContent=tr(levelData[Number(ui.devLevel.value)]?.brief||"");
+  }
+  ui.devLevel.addEventListener("change",updateDeveloperBrief);
+  window.addEventListener("keydown",e=>{
+    if(e.key==="F2"){
+      e.preventDefault();if(!e.repeat){if(devOpen)closeDeveloper();else openDeveloper();}
+    }else if(e.key==="Escape"&&devOpen){e.preventDefault();closeDeveloper();}
+    else if(e.key==="Escape"&&settingsOpen){e.preventDefault();setSettings(false);}
+  });
+  $("devClose").addEventListener("click",closeDeveloper);
+  $("devLoad").addEventListener("click",()=>{
+    if(devOpen)startGame(Number(ui.devLevel.value),true);
+  });
+  $("devCampaign").addEventListener("click",()=>{if(devOpen)showProfiles();});
+  $("devHazard").addEventListener("click",()=>{
+    if(!devOpen||state!=="playing"||campaign.mode!=="test"||helpOpen)return;
+    closeDeveloper();
+    projectiles.spawn({kind:"hostile-shot",team:"hostile",x:bow.x+550,y:bow.y+12,
+      vx:-650,tip:0,r:10,windFactor:0});
+  });
+  $("helpBtn").addEventListener("click",()=>{
+    if(helpOpen||devOpen||pwaApplying)return;
+    setSettings(false);setPaused(false);previousOverlay=overlayModel;
+    cancelTouchInput();helpOpen=true;
+    setOverlay(true,"Field notes","How to play","Slide the archer with the mouse. Right-click to nock one arrow, then hold and release the left mouse button to shoot. Nock again before each shot. Straight mode fires at fixed speed; Ballistic mode adds gravity and draw strength. Hold for one second for full power, then release before your hands shake and the bow fires on its own. Easy Mode gives 30% more arrows, rounded to the nearest whole arrow. You can change it before your first shot of each level. Crosswind adds changing gusts in either trajectory mode; watch the windsock to judge their direction and strength. Arrows pierce balloons and lanterns but stop at solid targets. Avoid blue shield balloons and dodge incoming hazards. Health carries between rounds; earn one health per 1,000 points (up to five). Losing all health or arrows ends the run.","Back",false);
+  });
+  ui.sound.addEventListener("click",()=>{soundOn=!soundOn;ui.sound.textContent=tr(message("♫ Sound: {0}",message(soundOn?"On":"Off")));if(soundOn)beep(660,.08);});
+  ui.action.addEventListener("click",()=>{
+    if(devOpen||pwaApplying)return;
+    if(helpOpen){helpOpen=false;const p=previousOverlay;previousOverlay=null;overlayModel=p;renderOverlay();if(state==="title")refreshProfilePicker($("profileSelect").value);return;}
+    if(state==="title")startSelectedProfile();
+    else if(state==="won"){if(campaign.mode==="test")restartRun();else showProfiles(campaign.profileId);}
+    else if(state==="lost"){const p=activeProfile();if(p)launchProfile(p);else restartRun();}
+    else if(state==="between")nextLevel();
+  });
+  ui.secondary.addEventListener("click",()=>{
+    if(helpOpen||devOpen||pwaApplying)return;
+    if(state==="title")requestRestartProfile(selectedProfile());
+    else if(state==="lost")showProfiles(campaign.profileId);
+  });
+  $("languageBtn").addEventListener("click",switchLanguage);
+  $("profilesBtn").addEventListener("click",()=>{
+    if(helpOpen||devOpen||pwaApplying)return;
+    if(state==="playing"&&firedThisLevel&&!window.confirm(tr("Return to player profiles? The current level will restart when resumed.")))return;
+    showProfiles(campaign.profileId);
+  });
+  $("profileSelect").addEventListener("change",()=>{profileMessage("");syncProfilePicker();});
+  $("profileName").addEventListener("keydown",e=>{if(e.key==="Enter"&&!selectedProfile())startSelectedProfile();});
+  $("profileImport").addEventListener("click",()=>{if(state==="title"&&!helpOpen&&!devOpen)$("profileFile").click();});
+  $("profileFile").addEventListener("change",e=>{const file=e.target.files?.[0];e.target.value="";importProfiles(file);});
+  $("profileExport").addEventListener("click",()=>{if(state==="title"&&!helpOpen&&!devOpen)exportProfiles();});
+  function burst(x,y,color,n=18){
+    for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),s=rand(45,220);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.35,.8),max:.8,color,size:rand(2,5)});}
+  }
+  // Swept arrowhead / line-segment intersection, for solid and reflective surfaces.
+  function segmentHitTime(x,y,dx,dy,segment){
+    const [x1,y1,x2,y2]=segment,sx=x2-x1,sy=y2-y1;
+    const den=dx*sy-dy*sx;
+    if(Math.abs(den)<1e-9)return Infinity;
+    const qx=x1-x,qy=y1-y,t=(qx*sy-qy*sx)/den,u=(qx*dy-qy*dx)/den;
+    return t>=0&&t<=1&&u>=0&&u<=1?t:Infinity;
+  }
+  // Earliest intersection of a swept arrowhead segment with a target.
+  function hitTime(x,y,dx,dy,target,padding=5){
+    const ox=x-target.x,oy=y-target.y,r=target.r+padding;
+    const c=ox*ox+oy*oy-r*r;
+    if(c<=0)return 0;
+    const a=dx*dx+dy*dy;
+    if(a===0)return Infinity;
+    const b=ox*dx+oy*dy,d=b*b-a*c;
+    if(d<0)return Infinity;
+    const t=(-b-Math.sqrt(d))/a;
+    return t>=0&&t<=1?t:Infinity;
+  }
+  function update(dt){
+    if(state!=="playing"||helpOpen||devOpen||paused||settingsOpen)return;
+    elapsed+=dt;updateWind(dt);bow.invulnerable=Math.max(0,bow.invulnerable-dt);
+    if(heldPointer!==null&&ballistic){
+      heldTime=Math.max(0,(performance.now()-heldStarted)/1000);
+      if(heldTime>=AUTO_RELEASE)releaseShot();else updateDrawUI();
+    }
+    activeLevel.update(dt);entities.update(dt,activeLevel.time);
+    if(state!=="playing")return;
+    activeLevel.afterEntities();
+    if(state!=="playing")return;
+    projectiles.update(dt);
+    for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;
+      if(p.kind!=="freed"){p.vx+=wind*70*dt;p.vy+=(220+windY*70)*dt;}
+      p.life-=dt;}
+    particles=particles.filter(p=>p.life>0);
+    if(state!=="playing")return;
+    // The final in-flight arrow may complete a round even with an empty quiver.
+    if(activeLevel.isComplete()&&!projectiles.hasPlayerShots())finishLevel();
+    else if(activeLevel.isAmmoFailure())endRun("Out of arrows","The quiver is empty.");
+  }
+
+  // The world is twice as wide and tall as the original. Sprites still use
+  // the same 3 world units per art pixel, so they occupy half the screen size.
+  const S=3, PW=W/S, PH=H/S;
+  const pixelCanvas=document.createElement("canvas");
+  pixelCanvas.width=PW;pixelCanvas.height=PH;
+  const px=pixelCanvas.getContext("2d",{alpha:false});
+  const landscape=document.createElement("canvas");
+  landscape.width=PW;landscape.height=PH;
+  const land=landscape.getContext("2d",{alpha:false});
+  const color={
+    ink:"#252b36",cream:"#fff0be",gold:"#f2c65a",wood:"#87513e",
+    deep:"#253f42",grass:"#608747",leaf:"#8baa50",sky:"#83b9cc"
+  };
+  function rect(c,x,y,w,h,fill){
+    c.fillStyle=fill;c.fillRect(Math.round(x),Math.round(y),w,h);
+  }
+  function line(c,x0,y0,x1,y1,fill,size=1){
+    x0=Math.round(x0);y0=Math.round(y0);x1=Math.round(x1);y1=Math.round(y1);
+    const dx=Math.abs(x1-x0),sx=x0<x1?1:-1,dy=-Math.abs(y1-y0),sy=y0<y1?1:-1;
+    let err=dx+dy;
+    for(;;){
+      rect(c,x0-Math.floor(size/2),y0-Math.floor(size/2),size,size,fill);
+      if(x0===x1&&y0===y1)break;
+      const e=2*err;if(e>=dy){err+=dy;x0+=sx;}if(e<=dx){err+=dx;y0+=sy;}
+    }
+  }
+  // Pixel-snapped polygon fill for the windsock's fabric panels.
+  function polygon(c,points,fill){
+    const ymin=Math.floor(Math.min(...points.map(p=>p[1]))),ymax=Math.ceil(Math.max(...points.map(p=>p[1])));
+    for(let y=ymin;y<ymax;y++){
+      const scan=y+.5,xs=[];
+      for(let i=0;i<points.length;i++){
+        const a=points[i],b=points[(i+1)%points.length];
+        if((a[1]<=scan&&b[1]>scan)||(b[1]<=scan&&a[1]>scan))xs.push(a[0]+(scan-a[1])*(b[0]-a[0])/(b[1]-a[1]));
+      }
+      xs.sort((a,b)=>a-b);
+      for(let i=0;i+1<xs.length;i+=2){
+        const left=Math.ceil(xs[i]-.5),right=Math.floor(xs[i+1]-.5);
+        if(right>=left)rect(c,left,y,right-left+1,1,fill);
+      }
+    }
+  }
+  function sprite(c,x,y,rows,palette){
+    x=Math.round(x);y=Math.round(y);
+    rows.forEach((row,j)=>{for(let i=0;i<row.length;i++){const col=palette[row[i]];if(col)rect(c,x+i,y+j,1,1,col);}});
+  }
+  function disk(c,x,y,r,fill,ry=r){
+    for(let j=-ry;j<=ry;j++){
+      const n=Math.floor(r*Math.sqrt(Math.max(0,1-j*j/(ry*ry))));
+      rect(c,x-n,y+j,n*2+1,1,fill);
+    }
+  }
+  function hill(c,points,fill){
+    for(let i=0;i<points.length-1;i++){
+      const [x0,y0]=points[i], [x1,y1]=points[i+1];
+      for(let x=x0;x<x1;x++){const y=Math.round(y0+(y1-y0)*(x-x0)/(x1-x0));rect(c,x,y,1,PH-y,fill);}
+    }
+  }
+  function pine(c,x,y,h,dark,light,trunk){
+    rect(c,x-1,y-h+5,3,h-4,trunk);
+    for(let j=0;j<h-4;j++){
+      const tier=Math.floor(j/Math.max(4,Math.floor(h/3)));
+      const span=Math.max(0,Math.floor((j%Math.max(4,Math.floor(h/3)))*.65+tier*2));
+      rect(c,x-span,y-h+j,span*2+1,1,dark);
+      if(span>1)rect(c,x-span+1,y-h+j,Math.max(1,span-1),1,light);
+    }
+  }
+  function cloud(x,y){
+    rect(land,x+6,y,18,3,"#f8e9be");
+    rect(land,x+2,y+3,33,4,"#f8e9be");
+    rect(land,x-4,y+7,49,5,"#f8e9be");
+    rect(land,x+2,y+12,36,2,"#b2d0ce");
+    rect(land,x+27,y+4,10,3,"#fff4d2");
+    rect(land,x+8,y+1,14,2,"#fff4d2");
+  }
+  function makeLandscape(){
+    const ground=groundY/S;
+    rect(land,0,0,PW,PH,color.sky);
+    rect(land,0,102,PW,84,"#a1c9ca");
+    rect(land,0,186,PW,ground-186,"#c0d5bf");
+    disk(land,514,62,16,"#e8c77d");
+    disk(land,514,61,13,"#fff0be");
+    for(const [x,y] of [[48,44],[150,70],[257,75],[363,38],[459,85],[579,30],[630,105]])cloud(x,y);
+    // Expanded, continuous panorama rather than stretching the old backdrop.
+    hill(land,[[0,226],[48,183],[82,143],[121,193],[170,224],[213,178],[259,132],[284,156],[316,205],[350,182],[391,145],[421,174],[458,229],[501,186],[539,152],[578,192],[640,225]],"#789aa7");
+    hill(land,[[0,230],[45,205],[82,143],[77,187],[106,208],[170,237],[210,202],[259,132],[255,182],[285,198],[316,223],[347,206],[391,145],[387,194],[422,208],[458,240],[498,209],[539,152],[535,192],[580,221],[640,234]],"#648991");
+    hill(land,[[0,249],[51,236],[91,219],[133,205],[179,235],[221,246],[273,214],[309,209],[347,237],[395,226],[436,207],[474,232],[524,243],[580,214],[640,239]],"#719c83");
+    // A broad belt of small fir trees, with deterministic positions.
+    for(let i=0;i<Math.ceil(PW/7)+2;i++){
+      const x=i*7-4,base=ground-38+Math.round(Math.sin(i*.65)*5);
+      pine(land,x,base,12+(i*19)%12,"#527c70","#648e77","#527c70");
+    }
+    hill(land,[[0,278],[47,262],[93,269],[140,258],[188,274],[236,264],[283,275],[333,262],[380,271],[429,257],[481,273],[535,260],[591,268],[640,275]],"#517d64");
+    for(const [x,y,h] of [[5,ground+1,38],[17,ground+2,27],[93,ground-4,22],[113,ground-5,19],[229,ground-2,30],[250,ground-4,21],[391,ground-4,26],[417,ground-3,20],[611,ground+2,32],[637,ground+3,40]]){
+      pine(land,x,y,h,"#345f50","#608747","#694a3d");
+    }
+    rect(land,0,ground+2,PW,PH-ground-2,"#64483d");
+    rect(land,0,ground,PW,6,"#608747");
+    rect(land,0,ground,PW,2,"#a6b957");
+    for(let x=0;x<PW;x++){
+      const h=2+((x*13)%5);
+      if(x%3!==0)rect(land,x,ground+4,1,h,"#415f45");
+    }
+    // More ground detail at the same native pixel scale.
+    for(let i=0;i<600;i++){
+      const x=(i*89+13)%PW,y=ground+11+(i*17)%(PH-ground-11);
+      rect(land,x,y,1+(i%3),1,i%3===0?"#a06b49":"#493b39");
+    }
+    for(let i=0;i<66;i++){
+      const x=(i*47+22)%PW,y=ground-2-(i%3);
+      rect(land,x,y,1,3,"#345f50");
+      rect(land,x-1,y+1,3,1,"#8baa50");
+      if(i%5===0)rect(land,x,y-1,2,1,"#f2c65a");
+    }
+    for(let x=120;x<PW-20;x+=50){
+      rect(land,x,ground-9,1,10,"#78523d");
+      rect(land,x+1,ground-9,5,2,"#f2c65a");
+      rect(land,x+1,ground-7,3,1,"#c77d46");
+    }
+  }
+  function drawGuide(){
+    // The wooden guide spans the taller range; its width and lift stay small.
+    rect(px,7,4,8,PH-7,"#493b39");
+    rect(px,8,5,6,PH-9,"#87513e");
+    rect(px,8,5,2,PH-9,"#c28b56");
+    rect(px,12,5,1,PH-9,"#694a3d");
+    for(let y=9;y<PH-5;y+=16){
+      rect(px,9,y,4,1,"#694a3d");
+      rect(px,10,y+2,1,1,"#c28b56");
+    }
+    rect(px,5,3,12,3,"#c28b56");
+    rect(px,4,PH-6,14,3,"#87513e");
+    rect(px,3,PH-3,16,2,"#493b39");
+  }
+  const archerSprite=[
+    "...........f........",
+    "..........ff........",
+    ".........ff.........",
+    "......oooofo........",
+    ".....oggglgoo.......",
+    "....oggglllgoo......",
+    "...ogggggggggoo.....",
+    "...oggggggoooo......",
+    "....ogggosssso......",
+    "....oggoosksso......",
+    "....oggoosssso......",
+    ".....ooossssso......",
+    "......oosssdo.......",
+    ".....oogooo.........",
+    "....ogggggo.........",
+    "...oggglgggo........",
+    "...oggglgggo........",
+    "..oogggggooo........",
+    "..oggggggo..........",
+    "..oogggooo..........",
+    "..orrrrroo..........",
+    "..orrrrroo..........",
+    "..ogggggooo.........",
+    "..ogggggggo.........",
+    ".oogggggggo.........",
+    ".oggggggggoo........",
+    ".ooooooooooo........",
+    "..obbobbbo..........",
+    "..obbobbbo..........",
+    "..obboobbo..........",
+    "..obb..obbo.........",
+    "..obb..obbo.........",
+    ".orrro..orrro.......",
+    ".orrrro.orrroo......",
+    ".oooooo.oooooo......"
+  ];
+  const archerColors={o:"#252b36",g:"#557b46",l:"#91aa55",s:"#f0bc86",k:"#252b36",d:"#c17655",r:"#86513e",b:"#384d50",f:"#f2c65a"};
+  function drawArcher(){
+    const x=Math.round(bow.x/S),y=Math.round(bow.y/S),a=0,pose=drawPose();
+    // Sliding wooden podium: boots rest on the platform at every height.
+    const deck=y+22;
+    rect(px,6,deck-3,10,9,"#493b39");
+    rect(px,7,deck-2,7,7,"#87513e");
+    rect(px,9,deck,2,2,"#f2c65a");
+    rect(px,12,deck,28,3,"#c28b56");
+    rect(px,12,deck+3,28,2,"#87513e");
+    line(px,14,deck+4,18,deck+7,"#694a3d",2);
+    line(px,18,deck+7,34,deck+4,"#694a3d",2);
+    rect(px,14,deck,24,1,"#e0ad71");
+    // Quiver, cloak and side-profile hood.
+    line(px,x-17,y+14,x-20,y-5,color.ink,5);
+    line(px,x-17,y+14,x-20,y-5,"#87513e",3);
+    for(let j=0;j<3;j++){
+      line(px,x-21+j*2,y-4,x-24+j*2,y-13,"#87513e");
+      rect(px,x-25+j*2,y-14,2,3,"#f0d7a2");
+    }
+    sprite(px,x-21,y-13,archerSprite,archerColors);
+    // Arms and bow point horizontally; the entire sprite follows mouse Y.
+    const ux=Math.cos(a),uy=Math.sin(a),nx=-uy,ny=ux;
+    const point=(forward,side)=>[x+ux*forward+nx*side,y+uy*forward+ny*side+pose.shake];
+    const hand=point(pose.hand,0),rear=point(pose.rear,0),elbow=[x-11-Math.max(0,-pose.rear-4)/2,y+6],shoulder=[x-10,y+3];
+    line(px,...shoulder,...hand,color.ink,4);
+    line(px,...shoulder,...hand,"#f0bc86",2);
+    line(px,x-14,y+3,...elbow,color.ink,4);
+    line(px,...elbow,...rear,color.ink,4);
+    line(px,...elbow,...rear,"#c17655",2);
+    rect(px,hand[0]-1,hand[1]-1,3,3,"#f0bc86");
+    const top=point(-pose.bend,-10),topMid=point(5-pose.bend/2,-6),mid=point(7,0),bottomMid=point(5-pose.bend/2,6),bottom=point(-pose.bend,10);
+    line(px,...top,...topMid,color.ink,3);line(px,...topMid,...mid,color.ink,3);
+    line(px,...mid,...bottomMid,color.ink,3);line(px,...bottomMid,...bottom,color.ink,3);
+    for(const [p,q] of [[top,topMid],[topMid,mid],[mid,bottomMid],[bottomMid,bottom]])line(px,...p,...q,color.gold,1);
+    const pull=point(pose.pull,0);
+    line(px,...top,...pull,color.cream);line(px,...pull,...bottom,color.cream);
+    if(state==="playing"&&nocked&&shotsLeft>0){
+      const tip=point(pose.tip,0);line(px,...rear,...tip,"#fff0be");rect(px,tip[0],tip[1],1,1,"#252b36");
+    }
+  }
+  const balloonColors=[
+    ["#943d52","#df6264","#f69b83"],
+    ["#946032","#efb94e","#ffe3a1"],
+    ["#3c7275","#63aaa2","#a4d5ba"],
+    ["#655187","#a285bc","#d5b9e8"],
+    ["#a34e32","#e88b4a","#ffd08b"]
+  ];
+  function drawBalloon(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    const palette=activeLevel?.definition.motion==="rising"?[balloonColors[0],balloonColors[1],balloonColors[4]]:balloonColors;
+    const [shadow,fill,shine]=palette[Math.abs(Math.floor(t.phase*10))%palette.length];
+    sprite(px,x-7,y-8,[
+      ".....ooooo.....",
+      "...oofffffoo...",
+      "..ofhhhhffffo..",
+      ".ofhhffffffffo.",
+      ".ofhffffffffffo",
+      "offfffffffffffo",
+      "offffffffffffso",
+      "offffffffffffso",
+      "offfffffffffsso",
+      "offfffffffffsso",
+      ".offfffffffsso.",
+      ".offfffffsssso.",
+      "..offffssssoo..",
+      "...oossssoo....",
+      ".....oooo......",
+      "......oo.......",
+      ".....osso......"
+    ],{o:"#34333e",f:fill,h:shine,s:shadow});
+    line(px,x,y+9,x+2,y+12,"#685a50");
+    line(px,x+2,y+12,x-1,y+16,"#685a50");
+  }
+  function drawProtected(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    // Blue shield balloon: a distinctive silhouette and a white cross.
+    polygon(px,[[x-9,y-9],[x+9,y-9],[x+10,y-2],[x+7,y+5],[x,y+11],[x-7,y+5],[x-10,y-2]],"#252b36");
+    polygon(px,[[x-7,y-7],[x+7,y-7],[x+8,y-2],[x+5,y+4],[x,y+8],[x-5,y+4],[x-8,y-2]],"#458cae");
+    rect(px,x-5,y-6,9,2,"#86c6db");rect(px,x-1,y-5,3,11,"#fff0be");rect(px,x-5,y-1,11,3,"#fff0be");
+    line(px,x,y+11,x+1,y+16,"#685a50");
+  }
+  function drawLantern(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    line(px,x-3,y-11,x+3,y-11,"#493b39",2);
+    line(px,x-3,y-11,x-3,y-8,"#493b39");line(px,x+3,y-11,x+3,y-8,"#493b39");
+    polygon(px,[[x-7,y-8],[x+7,y-8],[x+10,y-4],[x+10,y+6],[x+6,y+9],[x-6,y+9],[x-10,y+6],[x-10,y-4]],"#252b36");
+    rect(px,x-7,y-6,15,13,"#487a63");
+    rect(px,x-5,y-4,11,9,"#98ebaf");
+    rect(px,x-2,y-2,5,6,"#fff0be");
+    rect(px,x-8,y-7,17,2,"#c18a4a");rect(px,x-8,y+7,17,2,"#c18a4a");
+    line(px,x-7,y-5,x-7,y+6,"#d4b06c");line(px,x+7,y-5,x+7,y+6,"#d4b06c");
+    rect(px,x-2,y+9,5,2,"#87513e");
+  }
+  function drawBeetle(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),flap=Math.round(Math.sin(t.age*18)*5);
+    // A winged marsh beetle facing left, with a bright segmented shell.
+    polygon(px,[[x-3,y-2],[x+1,y-11-flap],[x+13,y-12-flap],[x+9,y-2]],"#334d48");
+    polygon(px,[[x-1,y-2],[x+3,y-9-flap],[x+11,y-10-flap],[x+7,y-2]],"#92ba8c");
+    polygon(px,[[x-3,y+1],[x+1,y+11+flap],[x+13,y+12+flap],[x+9,y+2]],"#334d48");
+    polygon(px,[[x-1,y+2],[x+3,y+9+flap],[x+11,y+10+flap],[x+7,y+2]],"#92ba8c");
+    disk(px,x+3,y,9,"#293e38",6);disk(px,x+3,y,7,"#7f9647",5);
+    line(px,x+4,y-5,x+4,y+5,"#405b3b",2);
+    disk(px,x-7,y,5,"#293e38",5);rect(px,x-10,y-2,2,2,"#f2c65a");
+    line(px,x-9,y-3,x-14,y-7,"#293e38");line(px,x-9,y+3,x-14,y+7,"#293e38");
+  }
+  function drawPendulum(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),a=t.pivotX/S,b=t.pivotY/S;
+    line(px,a,b,x,y,"#493b39",2);line(px,a,b,x,y,"#e0ad71");
+    disk(px,a,b,4,"#252b36");disk(px,a,b,2,"#f2c65a");
+    disk(px,x,y,12,"#252b36");disk(px,x,y,10,"#a76e36");
+    disk(px,x,y,8,"#e7b958");disk(px,x,y,5,"#87513e");disk(px,x,y,3,"#fff0be");
+    rect(px,x-5,y-8,4,1,"#fff0be");
+  }
+  function drawDebris(t){
+    const x=t.x/S,y=t.y/S,angle=t.angle,co=Math.cos(angle),si=Math.sin(angle);
+    const point=(u,v)=>[Math.round(x+u*co-v*si),Math.round(y+u*si+v*co)];
+    polygon(px,[point(-10,-5),point(-3,-8),point(8,-5),point(11,3),point(4,7),point(-8,5)],"#252b36");
+    polygon(px,[point(-8,-4),point(-3,-6),point(7,-4),point(9,2),point(3,5),point(-7,4)],"#ae8054");
+    line(px,...point(-6,-3),...point(5,-2),"#e0ad71",2);
+    line(px,...point(-1,-5),...point(2,5),"#6d503b");
+  }
+  function drawCaravan(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    // Airship with a blue envelope and a wooden traveller's basket.
+    disk(px,x,y-5,13,"#252b36",8);disk(px,x,y-5,11,"#4c9fbc",6);
+    rect(px,x-7,y-9,11,2,"#b2e0e7");line(px,x,y-11,x,y+1,"#35697f");
+    line(px,x-8,y+1,x-5,y+7,"#72513c");line(px,x+8,y+1,x+5,y+7,"#72513c");
+    rect(px,x-7,y+6,15,7,"#252b36");rect(px,x-5,y+7,11,4,"#be8a52");
+    for(let i=0;i<2;i++)rect(px,x-4+i*5,y+14,4,2,i<t.hp?"#9be3be":"#934d4f");
+  }
+  function drawRaider(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),flap=Math.round(Math.sin(t.age*15)*3);
+    polygon(px,[[x-11,y],[x+5,y-10-flap],[x+12,y],[x+5,y+10+flap]],"#252b36");
+    polygon(px,[[x-8,y],[x+4,y-8-flap],[x+9,y],[x+4,y+8+flap]],"#b56849");
+    line(px,x-6,y,x+8,y,"#e6a275",2);rect(px,x-4,y-2,3,3,"#ffe4a3");
+  }
+  function drawArmored(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),cy=y+t.coreOffset/S;
+    line(px,x,y,x,cy,"#493b39",3);
+    disk(px,x,y,12,"#252b36");disk(px,x,y,10,"#708b95");
+    rect(px,x-7,y-6,14,4,"#b1c2bf");rect(px,x-8,y+2,16,5,"#506775");
+    line(px,x-6,y-9,x-6,y+9,"#40535c");line(px,x+6,y-9,x+6,y+9,"#40535c");
+    disk(px,x,cy,6,"#252b36");disk(px,x,cy,5,"#e6ad4d");disk(px,x,cy,2,"#fff0be");
+  }
+  function drawRune(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),r=Math.round(t.r/S);
+    px.save();px.globalAlpha=.22;disk(px,x,y,r,"#57e6bf");px.restore();
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6+t.age*.7;
+      const rx=x+Math.cos(a)*r,ry=y+Math.sin(a)*r;
+      rect(px,rx-1,ry-1,4,4,"#387d73");rect(px,rx,ry,2,2,"#b6ffe2");
+    }
+    line(px,x-3,y,x+3,y,"#d4ffde");line(px,x,y-3,x,y+3,"#d4ffde");
+  }
+  function drawSeal(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    polygon(px,[[x-8,y-4],[x-4,y-8],[x+4,y-8],[x+8,y-4],[x+8,y+4],[x+4,y+8],[x-4,y+8],[x-8,y+4]],"#252b36");
+    disk(px,x,y,6,"#665381");
+    polygon(px,[[x,y-5],[x+5,y],[x,y+5],[x-5,y]],"#b4a0d4");
+    line(px,x,y-4,x,y+4,"#e3ceff");
+  }
+  function drawCog(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),a=t.pivotX/S,b=t.pivotY/S;
+    line(px,a,b,x,y,"#6e5947",3);line(px,a,b,x,y,"#c49b65");
+    disk(px,a,b,6,"#252b36");disk(px,a,b,4,"#b68d5e");
+    for(let j=0;j<8;j++){
+      const th=j*Math.PI/4+t.angle;rect(px,x+Math.cos(th)*10-2,y+Math.sin(th)*10-2,4,4,"#493b39");
+    }
+    disk(px,x,y,10,"#252b36");disk(px,x,y,8,"#c8874c");
+    disk(px,x,y,4,"#87513e");disk(px,x,y,2,"#ffdda0");
+  }
+  function drawSentinel(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),open=sentinelOpen(t);
+    disk(px,x,y,13,"#252b36");disk(px,x,y,11,"#625d67");
+    if(open){
+      rect(px,x-7,y-7,15,15,"#995a42");disk(px,x,y,7,"#f1ab53");disk(px,x,y,3,"#fff0be");
+    }else{
+      disk(px,x,y,11,"#497b9d");line(px,x-7,y-7,x+7,y+7,"#a9dce6",2);
+      line(px,x+7,y-7,x-7,y+7,"#a9dce6",2);disk(px,x,y,3,"#608eaf");
+    }
+    rect(px,x-14,y-2,5,4,open?"#f2c65a":"#637b90");
+  }
+  function drawCage(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    line(px,x-3,y-13,x+3,y-13,"#493b39",2);
+    rect(px,x-11,y-10,23,22,"#252b36");rect(px,x-9,y-8,19,18,"#62666b");
+    rect(px,x-7,y-6,15,14,"#293e38");
+    disk(px,x,y+2,5,"#98ebaf",4);rect(px,x-2,y,2,2,"#252b36");
+    for(let i=-6;i<=6;i+=6)rect(px,x+i,y-7,2,17,"#b9c3c4");
+    rect(px,x-11,y-10,23,2,"#c9aa65");rect(px,x-11,y+10,23,2,"#c9aa65");
+    rect(px,x+6,y+1,4,4,"#f2c65a");
+  }
+  function drawGuardian(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    polygon(px,[[x,y-12],[x+10,y-4],[x+9,y+8],[x,y+12],[x-9,y+8],[x-10,y-4]],"#252b36");
+    polygon(px,[[x,y-9],[x+8,y-3],[x+7,y+7],[x,y+9],[x-7,y+7],[x-8,y-3]],"#8b75b6");
+    rect(px,x-9,y-2,8,4,"#493b5e");rect(px,x-8,y-1,4,2,"#ffe0ab");
+    disk(px,x+2,y,4,"#c8afee");
+  }
+  function drawShieldGuard(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),sx=x-13,sy=y+t.shieldOffset/S;
+    disk(px,x,y,13,"#252b36");disk(px,x,y,11,"#875c45");
+    rect(px,x-7,y-9,15,18,"#b88d64");rect(px,x-8,y+(t.shieldOffset<0?6:-11),17,6,"#e7b46b");
+    rect(px,x-3,y-11,6,3,"#252b36");rect(px,x-3,y-10,2,1,"#fff0be");
+    rect(px,sx-7,sy-13,15,27,"#252b36");rect(px,sx-5,sy-11,11,23,"#6e8994");
+    rect(px,sx-4,sy-10,3,21,"#a4b7ba");rect(px,sx+3,sy-9,2,19,"#425963");
+    for(let i=0;i<2;i++)rect(px,x-5+i*6,y+16,5,2,i<t.hp?"#f2c65a":"#53464d");
+    if(t.hp===1)line(px,x,y-6,x+4,y+2,"#493b39",2);
+  }
+  function drawMirror(t){
+    const [x1,y1,x2,y2]=mirrorZones(t)[0].segment;
+    line(px,x1/S,y1/S,x2/S,y2/S,"#252b36",6);
+    line(px,x1/S,y1/S,x2/S,y2/S,"#7996a7",4);
+    line(px,x1/S,y1/S,x2/S,y2/S,"#dff6f1",2);
+    disk(px,x1/S,y1/S,3,"#d5a96c");disk(px,x2/S,y2/S,3,"#d5a96c");
+  }
+  function drawMirrorCrystal(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    disk(px,x,y,13,"#40586a",12);
+    polygon(px,[[x,y-11],[x+10,y],[x,y+11],[x-10,y]],"#252b36");
+    const double=t.minBounces>=2;
+    polygon(px,[[x,y-9],[x+8,y],[x,y+9],[x-8,y]],double?"#e1ae59":"#72b6d4");
+    polygon(px,[[x,y-9],[x+2,y],[x-8,y]],double?"#fff0be":"#d8f6f0");
+    line(px,x,y+9,x+2,y,double?"#ad7940":"#4380af");
+    if(double){disk(px,x-5,y+15,2,"#f2c65a");disk(px,x+5,y+15,2,"#f2c65a");}
+  }
+  function drawColossus(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),stone="#7a7772",dark="#494b4e",light="#a39b85";
+    // Floating rock golem: broad shoulders, articulated boulder arms and legs.
+    polygon(px,[[x-14,y-37],[x-24,y-25],[x-18,y+28],[x-9,y+43],[x+10,y+43],[x+19,y+28],[x+24,y-25],[x+14,y-37]],"#252b36");
+    polygon(px,[[x-13,y-34],[x-21,y-24],[x-15,y+25],[x-7,y+39],[x+8,y+39],[x+16,y+25],[x+21,y-24],[x+13,y-34]],stone);
+    polygon(px,[[x-17,y-25],[x-13,y-32],[x+13,y-32],[x+18,y-25],[x+13,y-5],[x-11,y-5]],light);
+    polygon(px,[[x-25,y-31],[x-34,y-23],[x-32,y-9],[x-25,y-3],[x-18,y-12],[x-18,y-26]],"#252b36");
+    polygon(px,[[x-24,y-28],[x-31,y-22],[x-29,y-11],[x-24,y-7],[x-21,y-13],[x-21,y-25]],dark);
+    polygon(px,[[x+25,y-31],[x+34,y-23],[x+32,y-9],[x+25,y-3],[x+18,y-12],[x+18,y-26]],"#252b36");
+    polygon(px,[[x+24,y-28],[x+31,y-22],[x+29,y-11],[x+24,y-7],[x+21,y-13],[x+21,y-25]],light);
+    for(const side of [-1,1]){
+      const ax=x+side*25;
+      polygon(px,[[ax-7,y+1],[ax+7,y+1],[ax+9,y+13],[ax+4,y+24],[ax-5,y+24],[ax-9,y+12]],"#252b36");
+      polygon(px,[[ax-5,y+3],[ax+5,y+3],[ax+6,y+12],[ax+2,y+21],[ax-3,y+21],[ax-6,y+12]],dark);
+      rect(px,ax-4,y+3,8,2,light);
+      const lx=x+side*10;
+      polygon(px,[[lx-9,y+34],[lx+9,y+34],[lx+11,y+49],[lx+8,y+58],[lx-10,y+58],[lx-12,y+49]],"#252b36");
+      rect(px,lx-7,y+37,15,12,stone);rect(px,lx-9,y+50,16,5,dark);
+      line(px,lx-5,y+40,lx+5,y+43,light);
+    }
+    polygon(px,[[x-14,y-53],[x-8,y-62],[x+9,y-62],[x+15,y-53],[x+14,y-39],[x-14,y-39]],"#252b36");
+    rect(px,x-11,y-56,23,14,stone);rect(px,x-9,y-57,18,3,light);
+    rect(px,x-10,y-50,21,5,dark);
+    rect(px,x-8,y-49,5,3,"#e6b675");rect(px,x+4,y-49,5,3,"#e6b675");
+    line(px,x-13,y+8,x+13,y+8,dark,2);line(px,x-9,y+20,x+9,y+20,light);
+    function plate(dy,hp){
+      if(hp===0)return;
+      const cx=x-25,cy=y+dy;
+      disk(px,cx,cy,14,"#252b36");disk(px,cx,cy,12,"#ad7e3e");disk(px,cx,cy,9,"#e0b46a");
+      line(px,cx-7,cy-7,cx+7,cy+7,"#ffdda0",2);
+      if(hp<COLOSSUS_PLATE_HP){line(px,cx-4,cy-10,cx+2,cy-1,dark,2);if(hp<=2)line(px,cx+2,cy-1,cx-3,cy+8,dark,2);}
+      for(let i=0;i<COLOSSUS_PLATE_HP;i++)rect(px,cx-9+i*5,cy+15,4,2,i<hp?"#f2c65a":"#53464d");
+    }
+    plate(-35,t.upper);plate(35,t.lower);
+    const exposed=t.upper===0&&t.lower===0,cx=x-30;
+    disk(px,cx,y,12,"#252b36");disk(px,cx,y,10,exposed?"#ee9860":"#59646b");
+    if(exposed){disk(px,cx,y,6,"#ffe2a0");disk(px,cx,y,3,"#fff0be");}
+    else{line(px,cx-6,y-6,cx+6,y+6,"#a0a4a4",2);line(px,cx+6,y-6,cx-6,y+6,"#a0a4a4",2);}
+    for(let i=0;i<COLOSSUS_CORE_HP;i++)rect(px,cx-14+i*5,y+14,4,2,i<t.core?"#f2c65a":"#53464d");
+    if(t.nextFire-activeLevel.time<.55){rect(px,x-12,y-52,24,2,"#ffcb86");}
+  }
+  function drawGate(t){
+    const x=Math.round(t.x/S);
+    for(const shape of gateZones(t)){
+      const [,a,,b]=shape.segment,y1=Math.round(a/S),y2=Math.round(b/S);
+      rect(px,x-4,y1,9,y2-y1,"#253d4a");rect(px,x-2,y1,5,y2-y1,gateOpen(t)?"#4d96a5":"#a65d57");
+      for(let y=y1+3;y<y2;y+=10)rect(px,x-2,y,5,2,"#b9d1ce");
+      rect(px,x-5,y1,11,3,gateOpen(t)?"#b5ffef":"#f2a58c");rect(px,x-5,y2-3,11,3,gateOpen(t)?"#b5ffef":"#f2a58c");
+    }
+  }
+  function drawBridgeCrystal(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    polygon(px,[[x,y-11],[x+9,y-3],[x+7,y+8],[x,y+11],[x-7,y+8],[x-9,y-3]],"#252b36");
+    polygon(px,[[x,y-9],[x+7,y-2],[x+5,y+7],[x,y+9],[x-5,y+7],[x-7,y-2]],"#6caf97");
+    polygon(px,[[x,y-9],[x+2,y],[x-7,y-2]],"#d6f7d8");line(px,x+2,y,x,y+9,"#397c69");
+  }
+  function healthPips(x,y,hp,max,color="#f2c65a"){
+    for(let i=0;i<max;i++)rect(px,x-max*2.5+i*5,y,4,3,i<hp?color:"#4c4652");
+  }
+  function drawCavernBat(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),f=Math.round(Math.sin(t.age*18)*5);
+    polygon(px,[[x-3,y],[x-12,y-8-f],[x-19,y-4-f],[x-13,y+4],[x-7,y+1],[x,y+5],[x+7,y+1],[x+13,y+4],[x+19,y-4-f],[x+12,y-8-f],[x+3,y]],"#282535");
+    polygon(px,[[x-4,y],[x-12,y-6-f],[x-16,y-3-f],[x-11,y+2],[x-5,y+1]],"#a888c1");
+    polygon(px,[[x+4,y],[x+12,y-6-f],[x+16,y-3-f],[x+11,y+2],[x+5,y+1]],"#a888c1");
+    disk(px,x,y,6,"#473551");rect(px,x-4,y-2,2,2,"#fbd185");rect(px,x+2,y-2,2,2,"#fbd185");
+  }
+  function drawHerald(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),open=heraldRecovering(t);
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3+t.age*.6,u=x+Math.cos(a)*28,v=y+Math.sin(a)*28;
+      line(px,x,y,u,v,"#303a53",6);disk(px,u,v,6,"#303a53");disk(px,u,v,4,open?"#897996":"#88cce6");
+    }
+    disk(px,x,y,23,"#272b3f");disk(px,x,y,20,"#68758b");
+    disk(px,x,y,16,open?"#b17a46":"#426c9a");disk(px,x,y,11,open?"#f3bb64":"#86cce1");
+    if(open){disk(px,x,y,6,"#fff0be");}else{
+      line(px,x-12,y-12,x+12,y+12,"#d4eff5",2);line(px,x+12,y-12,x-12,y+12,"#d4eff5",2);
+    }
+    healthPips(x,y+36,t.hp,10);
+    if(!open&&t.nextFire-activeLevel.time<.4){line(px,x-26,y-3,x-37,y-3,"#f6c899",3);line(px,x-26,y+3,x-37,y+3,"#f6c899",3);}
+  }
+  function drawWatchtower(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    polygon(px,[[x-12,y+9],[x-10,y-9],[x-15,y-9],[x-15,y-17],[x-8,y-17],[x-8,y-12],[x-3,y-12],[x-3,y-17],[x+4,y-17],[x+4,y-12],[x+9,y-12],[x+9,y-17],[x+15,y-17],[x+15,y-9],[x+10,y-9],[x+12,y+9],[x,y+16]],"#303340");
+    rect(px,x-8,y-8,17,17,"#9b8a80");rect(px,x-7,y-7,4,15,"#c1aa8d");
+    disk(px,x-5,y,6,"#463b45");disk(px,x-5,y,4,t.nextFire-activeLevel.time<.6?"#fff0be":"#df946c");
+    line(px,x-7,y,x-17,y,"#493b45",4);rect(px,x-18,y-2,4,4,"#d39b66");
+    healthPips(x,y+18,t.hp,2);
+  }
+  function drawLinkGuard(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),shield=linkedProtected(t);
+    const partner=entities.items.find(e=>e!==t&&!e.dead&&e.kind==="linkGuard"&&e.pair===t.pair);
+    if(partner&&t.role===0){
+      const a=partner.x/S,b=partner.y/S;
+      for(let j=1;j<12;j++)rect(px,x+(a-x)*j/12,y+(b-y)*j/12,2,2,"#859cbe");
+    }
+    disk(px,x,y,14,"#2b2c3b");disk(px,x,y,12,shield?"#4a7ca2":"#ab794f");
+    polygon(px,[[x,y-10],[x+8,y-2],[x+5,y+9],[x-5,y+9],[x-8,y-2]],shield?"#8bcee1":"#e6b76f");
+    if(shield){line(px,x-7,y-5,x+7,y+5,"#d5f1ee",2);line(px,x+7,y-5,x-7,y+5,"#d5f1ee",2);}
+    else disk(px,x,y,5,"#fff0be");
+    healthPips(x,y+16,t.hp,2);
+  }
+  function drawRotor(t){
+    const [x1,y1,x2,y2]=rotorZones(t)[0].segment,x=t.x/S,y=t.y/S;
+    line(px,x1/S,y1/S,x2/S,y2/S,"#352c3f",7);
+    line(px,x1/S,y1/S,x2/S,y2/S,"#b58a54",4);
+    line(px,x1/S,y1/S,x2/S,y2/S,"#f1cb85",1);
+    disk(px,x,y,8,"#352c3f");disk(px,x,y,6,"#d0a063");disk(px,x,y,3,"#fff0be");
+  }
+  function drawStar(t){
+    const x=t.x/S,y=t.y/S;
+    disk(px,x,y,10,"#323447");polygon(px,[[x,y-10],[x+3,y-3],[x+10,y],[x+3,y+3],[x,y+10],[x-3,y+3],[x-10,y],[x-3,y-3]],"#e9bb63");
+    disk(px,x,y,3,"#fff1c1");
+  }
+  function drawMarksman(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S),wait=t.nextFire-activeLevel.time;
+    if(wait<.48&&state==="playing"){
+      const end=clamp(t.y+clamp((t.aimY-t.y)*680/Math.max(100,t.x-50-bow.x),-280,280)*(t.x-50-bow.x)/680,0,groundY)/S;
+      for(let j=1;j<30;j++)rect(px,x+(bow.x/S-x)*j/30,y+(end-y)*j/30,2,2,"#df7773");
+    }
+    // A masked rival in a burgundy cloak with a recurved bow facing left.
+    polygon(px,[[x+3,y-15],[x+13,y-7],[x+19,y+17],[x-6,y+14],[x-8,y-4]],"#332c42");
+    polygon(px,[[x+4,y-12],[x+11,y-6],[x+15,y+14],[x-4,y+12],[x-5,y-3]],"#8c5067");
+    disk(px,x,y-10,7,"#2e2a38");disk(px,x-2,y-10,5,"#b18c83");rect(px,x-7,y-12,9,3,"#493343");rect(px,x-6,y-11,3,1,"#ffe2a0");
+    line(px,x-3,y-3,x-13,y+1,"#d0a38b",3);line(px,x+1,y+2,x+10,y+8,"#593945",3);
+    line(px,x-5,y+11,x-7,y+17,"#2e2a38",4);line(px,x+5,y+11,x+7,y+17,"#2e2a38",4);
+    line(px,x-11,y-13,x-17,y-5,"#e4ad75",2);line(px,x-17,y-5,x-17,y+5,"#e4ad75",2);line(px,x-17,y+5,x-11,y+13,"#e4ad75",2);
+    line(px,x-11,y-13,x-11+(wait<.48?12:2),y,"#dfd2b2");line(px,x-11+(wait<.48?12:2),y,x-11,y+13,"#dfd2b2");
+    healthPips(x,y+23,t.hp,12,"#e8a17e");
+  }
+  function drawTarget(t){
+    const x=Math.round(t.x/S),y=Math.round(t.y/S);
+    disk(px,x,y,11,"#252b36");disk(px,x,y,10,"#87513e");
+    disk(px,x,y,9,"#f3d9a1");disk(px,x,y,7,"#bf5456");
+    disk(px,x,y,5,"#fff0be");disk(px,x,y,3,"#bf5456");
+    rect(px,x,y,1,1,"#f2c65a");
+    rect(px,x-5,y-7,4,1,"#fff0be");rect(px,x+5,y+7,2,1,"#87513e");
+  }
+  function drawHostileShot(p){
+    const x=Math.round(p.x/S),y=Math.round(p.y/S);
+    line(px,x+12,y,x,y,"#df6264",2);
+    disk(px,x,y,4,"#252b36");disk(px,x,y,3,"#df6264");disk(px,x,y,1,"#fff0be");
+  }
+  function drawArrow(a){
+    const x=a.x/S,y=a.y/S,ux=Math.cos(a.rot),uy=Math.sin(a.rot),nx=-uy,ny=ux;
+    const p=(u,v)=>[x+ux*u+nx*v,y+uy*u+ny*v];
+    line(px,...p(-10,0),...p(3,0),"#252b36",2);
+    line(px,...p(-10,0),...p(3,0),a.team==="hostile"?"#e58c80":a.enchanted?"#74eac1":a.bounces>0?"#b5e0e5":"#f2c65a",1);
+    if(a.enchanted){rect(px,...p(-14,1),2,2,"#a0ffd4");rect(px,...p(-19,-1),1,1,"#74eac1");}
+    line(px,...p(-10,0),...p(-13,-2),"#f7e5b3");
+    line(px,...p(-10,0),...p(-13,2),"#f7e5b3");
+    line(px,...p(3,-2),...p(7,0),"#252b36");
+    line(px,...p(3,2),...p(7,0),"#252b36");
+    line(px,...p(3,0),...p(6,0),"#fff0be");
+  }
+  makeLandscape();
+  const logo=$("logo").getContext("2d");
+  line(logo,3,1,8,3,"#87513e",2);line(logo,8,3,10,7,"#87513e",2);
+  line(logo,10,7,8,11,"#87513e",2);line(logo,8,11,3,13,"#87513e",2);
+  line(logo,3,1,3,13,"#fff0be");line(logo,1,7,12,7,"#252b36");
+  line(logo,10,5,12,7,"#252b36");line(logo,12,7,10,9,"#252b36");
+
+  function drawWindsock(){
+    const strength=clamp(Math.hypot(wind,windY),0,1);
+    // A tall weathered pole on the right, behind the targets.
+    const x=PW-44,y=groundY/S-82,ground=groundY/S;
+    rect(px,x-2,y,4,ground-y+1,"#493b39");
+    rect(px,x-1,y,2,ground-y,"#b98755");
+    rect(px,x-4,ground-1,8,2,"#87513e");
+    rect(px,x-3,y-2,6,3,"#252b36");
+    rect(px,x-2,y-2,4,1,"#e0ad71");
+
+    // A limp sock droops; a strong breeze stretches it along the wind vector.
+    const droop=(1-strength)*.18;
+    const angle=Math.atan2(windY+droop,wind);
+    const ux=Math.cos(angle),uy=Math.sin(angle),nx=-uy,ny=ux;
+    const length=19+16*strength,sections=5;
+    const originX=x+ux*2,originY=y-3+uy*2;
+    const edges=[];
+    for(let i=0;i<=sections;i++){
+      const t=i/sections,flutter=Math.sin(elapsed*8-t*5)*t*(1+strength*2);
+      const bend=(1-strength)*t*t*10;
+      const cx=originX+ux*length*t+nx*flutter,cy=originY+uy*length*t+ny*flutter+bend;
+      const half=5.5-3.8*t;
+      edges.push([[cx+nx*half,cy+ny*half],[cx-nx*half,cy-ny*half]]);
+    }
+    const outline=edges.map(e=>e[0]).concat(edges.slice().reverse().map(e=>e[1]));
+    polygon(px,outline,"#252b36");
+    for(let i=0;i<sections;i++){
+      const a=edges[i],b=edges[i+1],red=i%2===0;
+      polygon(px,[a[0],b[0],b[1],a[1]],red?"#d8654d":"#fff0be");
+      line(px,...a[0],...b[0],red?"#943d39":"#c28b56");
+      line(px,...a[1],...b[1],red?"#f69b83":"#fff4d2");
+    }
+    line(px,...edges[0][0],...edges[0][1],"#252b36",2);
+    line(px,...edges[0][0],...edges[0][1],"#d4b28b");
+    line(px,...edges[sections][0],...edges[sections][1],"#493b39");
+    rect(px,x-1,y-3,3,2,"#f2c65a");
+  }
+  function drawEnvironment(){
+    const hazard=activeLevel?.definition.hazard,ground=groundY/S;
+    const setting=activeLevel?.definition.setting;
+    if(setting==="cavern"||setting==="night"||setting==="storm"||setting==="citadel"){
+      px.save();px.globalAlpha=setting==="citadel"?.20:setting==="storm"?.30:.57;
+      rect(px,16,0,PW-16,ground,setting==="citadel"?"#615b65":setting==="night"?"#142847":"#28283e");px.restore();
+      if(setting==="cavern"){
+        rect(px,0,0,PW,ground,"#313347");
+        for(let j=0;j<12;j++){
+          const x=20+j*57;
+          polygon(px,[[x-9,0],[x+25,0],[x+16,88],[x+30,171],[x+15,ground],[x-8,ground],[x+2,178],[x-15,95]],"#383b50");
+          line(px,x+2,65,x+14,148,"#45445a",2);
+          line(px,x+14,148,x+4,245,"#45445a",2);
+        }
+        for(let j=0;j<18;j++){const x=18+j*36,h=12+(j*29)%61;polygon(px,[[x-10,0],[x+22,0],[x+5,h]],"#3e3a51");}
+        for(let j=0;j<16;j++){const x=20+j*41,h=8+(j*17)%26;polygon(px,[[x-11,ground],[x+14,ground],[x+2,ground-h]],"#424050");}
+      }else if(setting==="night"){
+        rect(px,16,0,PW-16,102,"#344b68");
+        for(let j=0;j<41;j++){const x=24+(j*53)%603,y=10+(j*29)%91;rect(px,x,y,j%7===0?2:1,1,"#c9d4db");}
+        disk(px,553,42,16,"#c2c7d2");disk(px,560,38,16,"#344b68");
+      }else if(setting==="citadel"){
+        for(let j=0;j<6;j++){const x=270+j*66,h=17+(j*23)%40;rect(px,x,ground-h,45,h,"#617075");for(let k=0;k<4;k++)rect(px,x+k*12,ground-h-4,7,5,"#617075");}
+      }else{
+        for(let j=0;j<9;j++){const x=30+j*76,y=15+(j*11)%24;rect(px,x,y,58,8,"#636b83");rect(px,x-9,y+8,78,7,"#6b7389");}
+      }
+    }
+    if(hazard==="beetle"){
+      // Paint the marsh below the existing collision plane; reeds mark the banks.
+      rect(px,16,ground+7,PW-16,PH-ground-7,"#355a58");
+      for(let j=0;j<68;j++){
+        const x=22+(j*53)%610,y=ground+10+(j*13)%(PH-ground-12);
+        rect(px,x,y,4+j%9,1,j%3===0?"#8db4a0":"#4e7771");
+      }
+      for(let j=0;j<25;j++){
+        const x=24+(j*37)%600,h=5+j%6;
+        line(px,x,ground+7,x-2,ground+7-h,"#465e43");
+        line(px,x,ground+7,x+2,ground+4-h,"#6e9664");
+      }
+    }else if(hazard==="debris"){
+      // Dark storm clouds behind the entities; leave the archer and hazards untinted.
+      px.save();px.globalAlpha=.28;rect(px,15,0,PW-15,ground,"#354053");px.restore();
+      for(let j=0;j<11;j++){
+        const x=33+j*61,y=12+(j*19)%28;
+        rect(px,x,y,44,9,"#677987");rect(px,x-10,y+8,67,9,"#71828e");
+        rect(px,x-15,y+17,74,7,"#8a9b9e");
+      }
+    }
+  }
+  function draw(){
+    px.drawImage(landscape,0,0);
+    drawEnvironment();
+    // Draw the rail over scenery, not into the static background.
+    drawGuide();
+    if(crosswind||Math.abs(baseWind)>.001)drawWindsock();
+    entities.draw();
+    projectiles.draw();
+    for(const p of particles){
+      if(p.kind==="freed"){
+        const x=Math.round(p.x/S),y=Math.round(p.y/S),flap=Math.sin(p.life*22)>0?4:1;
+        line(px,x-1,y,x-5,y-flap,"#d4ffde",2);line(px,x+1,y,x+5,y-flap,"#d4ffde",2);
+        disk(px,x,y,2,"#426e58");rect(px,x,y,2,2,"#98ebaf");
+      }else{
+        const size=p.life>.3?2:1;rect(px,p.x/S,p.y/S,size,size,p.life>.25?p.color:"#fff0be");
+      }
+    }
+    if(bow.invulnerable===0||Math.floor(bow.invulnerable*12)%2===0||state!=="playing")drawArcher();
+    if(state==="playing"&&!devOpen&&pointer.inside){
+      const x=Math.round(pointer.x/S),y=Math.round(bow.y/S);
+      for(const [dx,dy] of [[-5,0],[3,0],[0,-5],[0,3]])rect(px,x+dx,y+dy,dx?3:1,dy?3:1,"#252b36");
+      for(const [dx,dy] of [[-4,-1],[3,-1],[-1,-4],[-1,3]])rect(px,x+dx,y+dy,dx===-1?1:2,dy===-1?1:2,"#fff0be");
+    }
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(pixelCanvas,0,0,W,H);
+  }
+  function frame(now){
+    const dt=Math.min((now-lastTime)/1000||0,.033);lastTime=now;
+    if(state==="playing"&&!helpOpen&&!devOpen&&!paused&&!settingsOpen)update(dt);
+    draw();requestAnimationFrame(frame);
+  }
+  // An installed copy only replaces the current game after an explicit safe-screen request.
+  function pwaSafeToUpdate(){return !helpOpen&&!devOpen&&["title","between","lost","won"].includes(state);}
+  function updatePwaUI(){
+    const safe=pwaSafeToUpdate();
+    const update=pwaUpdateReady||pwaReloadNeeded||!!pwaRegistration?.waiting;
+    const visible=safe&&(update||pwaApplying||(state==="title"&&pwaStatus!=="idle"));
+    const panel=$("pwaPanel"),button=$("pwaUpdate");
+    panel.classList.toggle("hidden",!visible);
+    const label=pwaApplying?"Updating…":pwaStatus==="failed"?"Update did not finish. Try again when online.":update?"An update is available. You can install it now.":
+      pwaStatus==="ready"?"Ready to play offline.":pwaStatus==="loading"?"Preparing offline play…":
+      "Offline setup unavailable. Open the hosted HTTPS game to install.";
+    $("pwaStatus").textContent=tr(label);
+    button.textContent=tr("Update now");
+    button.classList.toggle("hidden",!safe||!update);
+    button.disabled=pwaApplying;
+    if(pwaApplying){ui.action.disabled=true;ui.secondary.disabled=true;}else ui.secondary.disabled=false;
+  }
+  function markPwaUpdate(){
+    pwaUpdateReady=true;updatePwaUI();
+  }
+  function clearPwaApply(){
+    if(pwaTimeout!==null)globalThis.clearTimeout(pwaTimeout);
+    pwaTimeout=null;pwaApplying=false;
+    ui.action.disabled=state==="title"&&!!selectedProfile()?.completed;
+    ui.secondary.disabled=false;
+  }
+  function applyPwaUpdate(){
+    if(!pwaSafeToUpdate()||pwaApplying)return;
+    const waiting=pwaRegistration?.waiting;
+    if(!waiting&&!pwaReloadNeeded)return;
+    if(pwaReloadNeeded&&!waiting){globalThis.location.reload();return;}
+    pwaApplying=true;pwaStatus="ready";updatePwaUI();
+    pwaTimeout=globalThis.setTimeout(()=>{
+      // Never reload later if the user has abandoned a timed-out update.
+      clearPwaApply();pwaStatus="failed";updatePwaUI();
+    },15000);
+    try{waiting.postMessage({type:"ACTIVATE_UPDATE"});}
+    catch(e){clearPwaApply();pwaStatus="failed";updatePwaUI();}
+  }
+  $("pwaUpdate").addEventListener("click",applyPwaUpdate);
+  async function initPwa(){
+    if(!pwaSW||!globalThis.isSecureContext)return;
+    pwaStatus="loading";updatePwaUI();
+    pwaHadController=!!pwaSW.controller;
+    pwaSW.addEventListener("controllerchange",()=>{
+      const replacing=pwaHadController;
+      pwaHadController=!!pwaSW.controller;
+      if(pwaApplying&&pwaSafeToUpdate()){
+        clearPwaApply();globalThis.location.reload();return;
+      }
+      if(pwaApplying)clearPwaApply();
+      if(replacing){pwaReloadNeeded=true;pwaUpdateReady=true;}
+      pwaStatus="ready";updatePwaUI();
+    });
+    try{
+      pwaRegistration=await pwaSW.register("./sw.js",{scope:"./",updateViaCache:"none"});
+      if(pwaRegistration.waiting)markPwaUpdate();
+      function watchWorker(worker){
+        if(!worker)return;
+        worker.addEventListener("statechange",()=>{
+          if(worker.state==="installed"&&pwaSW.controller)markPwaUpdate();
+          if(worker.state==="redundant"&&!pwaSW.controller){pwaStatus="unavailable";updatePwaUI();}
+        });
+        if(worker.state==="installed"&&pwaSW.controller)markPwaUpdate();
+      }
+      watchWorker(pwaRegistration.installing);
+      pwaRegistration.addEventListener("updatefound",()=>watchWorker(pwaRegistration.installing));
+      if(pwaRegistration.active&&pwaSW.controller){pwaStatus="ready";updatePwaUI();}
+      pwaSW.ready.then(()=>{pwaStatus="ready";updatePwaUI();}).catch(()=>{});
+      const check=()=>{if(!document.hidden){pwaRegistration.update().catch(()=>{});if(pwaRegistration.waiting)markPwaUpdate();}};
+      window.addEventListener("online",check);
+      document.addEventListener("visibilitychange",check);
+      window.setInterval(check,5*60*1000);
+    }catch(e){pwaStatus="unavailable";updatePwaUI();}
+  }
+  // Show the real first range behind the title dialog.
+  loadLanguage();profiles.load();showProfiles();updateLanguageUI();
+  updateHud();requestAnimationFrame(t=>{lastTime=t;frame(t);});
+  initPwa();
+})();
+</script>
+</body>
+</html>

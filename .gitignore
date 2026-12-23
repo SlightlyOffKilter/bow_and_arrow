@@ -1,0 +1,3 @@
+# Player exports are personal and must never be published with the game.
+players*.json
+__pycache__/
